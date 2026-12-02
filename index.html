@@ -10,20 +10,29 @@
     <main class="app">
       <header class="topbar">
         <h1 class="logo">Boom <span>Valley</span></h1>
-        <span class="map-name" data-hud="map-name"></span>
+        <span class="map-name" data-topbar="map-name"></span>
         <div class="topbar-actions">
-          <button class="btn btn-small" data-hud="new-map" data-i18n="hud.newMap"></button>
-          <button class="btn btn-small" data-hud="language"></button>
+          <!-- Режим партии (временно здесь; на этапе 7 переедет в меню) -->
+          <div class="segmented">
+            <button class="btn btn-small" data-mode="score" data-i18n="mode.score"></button>
+            <button class="btn btn-small" data-mode="hp" data-i18n="mode.hp"></button>
+          </div>
+          <button class="btn btn-small" data-topbar="new-map" data-i18n="hud.newMap"></button>
+          <button class="btn btn-small" data-topbar="language"></button>
         </div>
       </header>
 
       <div class="game-frame">
         <canvas id="game-canvas"></canvas>
+        <!-- Табло игроков (заполняется из ui/scoreboard.js) -->
+        <div class="scoreboard" id="scoreboard"></div>
+        <!-- Экран итогов (заполняется из ui/gameOverScreen.js) -->
+        <div class="overlay" id="game-over" hidden></div>
       </div>
 
       <section class="hud">
         <div class="hud-block hud-player">
-          <span class="player-dot" data-hud="player-dot"></span>
+          <span class="player-dot"></span>
           <div>
             <div class="player-name" data-hud="player-name"></div>
             <div class="hud-sub" data-hud="turn"></div>
@@ -43,6 +52,11 @@
             <div class="power-last" data-hud="power-last"></div>
           </div>
           <span class="hud-value" data-hud="power-value"></span>
+        </div>
+
+        <div class="hud-block hud-info">
+          <span class="hud-label" data-i18n="hud.moves"></span>
+          <span class="hud-value moves" data-hud="moves"></span>
         </div>
 
         <div class="hud-block hud-info">

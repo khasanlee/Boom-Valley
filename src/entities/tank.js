@@ -1,15 +1,15 @@
-// Танк: позиция, прицел (угол и сила), падение, если под ним пропала земля.
+// Танк: позиция, прицел (угол и сила), здоровье и очки, езда, падение, если под ним пропала земля.
 //
 // Система координат: x — вправо, y — вниз (как в canvas).
 // Угол ствола: 0° — вправо, 90° — вверх, 180° — влево.
 
-import { TANK } from '../config.js';
+import { MOVE, TANK } from '../config.js';
 import { clamp, degToRad } from '../core/math.js';
 
 const MAX_TILT = 0.45; // максимальный наклон корпуса на склоне, радианы
 
 export class Tank {
-  constructor({ id, nameKey, color, dark, x, angle, power }) {
+  constructor({ id, nameKey, color, dark, x, angle, power, hp, shots, moves }) {
     this.id = id;
     this.nameKey = nameKey;
     this.color = color;
@@ -24,6 +24,16 @@ export class Tank {
     this.angle = angle;
     this.power = power;
     this.lastPower = null; // сила прошлого выстрела — метка на шкале, чтобы было от чего отталкиваться
+
+    this.hp = hp; // здоровье (режим «Выживание»)
+    this.score = 0; // очки (режим «На очки»)
+    this.destroyed = false;
+    this.shotsLeft = shots;
+    this.movesLeft = moves;
+    this.fallStartY = 0; // откуда начал падать — для урона от падения
+
+    // Статистика для экрана итогов.
+    this.stats = { shots: 0, hits: 0, damage: 0, bestShot: 0 };
   }
 
   /** Центр башни — отсюда растёт ствол. Учитывает наклон корпуса. */
@@ -88,11 +98,17 @@ export class Tank {
     return false;
   }
 
+  /**
+   * Падение, если под танком нет земли.
+   * @returns {number} высота падения в пикселях в момент приземления, иначе 0
+   */
   update(dt, terrain) {
+    let landedFrom = 0;
     if (this.isSupported(terrain)) {
       this.vy = 0;
       this.falling = false;
     } else {
+      if (!this.falling) this.fallStartY = this.y;
       // Падаем по одному пикселю, чтобы не провалиться сквозь тонкий слой земли.
       this.falling = true;
       this.vy += TANK.fallGravity * dt;
@@ -104,11 +120,35 @@ export class Tank {
         if (this.isSupported(terrain)) {
           this.vy = 0;
           this.falling = false;
+          landedFrom = this.y - this.fallStartY;
           break;
         }
       }
     }
     this.updateTilt(terrain);
+    return landedFrom;
+  }
+
+  /**
+   * Сдвинуть танк на 1 пиксель влево (dir = -1) или вправо (dir = 1).
+   * Танк заезжает на пологие склоны и съезжает с них; крутая стена его останавливает.
+   * @param {boolean} dryRun только проверить, можно ли ехать, не двигая танк
+   * @returns {boolean} удалось ли сдвинуться
+   */
+  stepHorizontally(dir, terrain, dryRun = false) {
+    const nextX = this.x + dir;
+    const half = TANK.width / 2;
+    if (nextX < half || nextX > terrain.width - half) return false; // край карты
+
+    const top = this.y - MOVE.maxClimb;
+    const ground = terrain.surfaceY(nextX, top);
+    if (ground <= top) return false; // стена круче, чем танк может заехать
+
+    if (dryRun) return true;
+    this.x = nextX;
+    // Подъём или пологий спуск — едем по земле. Если впереди обрыв — танк сам упадёт в update().
+    if (ground - this.y <= MOVE.maxClimb) this.y = ground;
+    return true;
   }
 
   /** Наклон корпуса по склону: сравниваем высоту земли слева и справа. */

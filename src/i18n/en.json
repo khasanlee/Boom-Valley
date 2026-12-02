@@ -11,5 +11,18 @@
   "hud.wind": "Wind",
   "hud.windCalm": "calm",
   "hud.newMap": "New map",
-  "hud.controls": "Mouse — aim · Hold Space or left mouse button — charge power · Release — fire"
+  "hud.controls": "Mouse — aim · Hold Space or LMB — charge, release — fire · A / D — drive",
+  "hud.moves": "Moves",
+  "mode.score": "Points",
+  "mode.hp": "Survival",
+  "score.points": "pts",
+  "score.shots": "Shots",
+  "result.winner": "{name} wins!",
+  "result.draw": "Draw!",
+  "result.score": "Points",
+  "result.hp": "Health",
+  "result.hits": "Hits",
+  "result.damage": "Damage dealt",
+  "result.best": "Best shot",
+  "result.again": "Play again"
 }

@@ -5,6 +5,7 @@ import { degToRad } from '../core/math.js';
 
 const TRACK_COLOR = '#3a3a48';
 const WHEEL_COLOR = '#9a9ab0';
+const WRECK_COLORS = { color: '#6b6b78', dark: '#4a4a55' }; // подбитый танк
 
 /**
  * @param {CanvasRenderingContext2D} ctx
@@ -13,8 +14,13 @@ const WHEEL_COLOR = '#9a9ab0';
  *   active — этот танк сейчас ходит; charging — игрок набирает силу
  */
 export function drawTank(ctx, tank, { active, charging, time }) {
-  drawBarrel(ctx, tank);
-  drawBody(ctx, tank);
+  const colors = tank.destroyed ? WRECK_COLORS : tank;
+  drawBarrel(ctx, tank, colors);
+  drawBody(ctx, tank, colors);
+  if (tank.destroyed) {
+    drawSmoke(ctx, tank, time);
+    return;
+  }
   if (!active) return;
 
   drawAimGuide(ctx, tank, charging);
@@ -22,7 +28,7 @@ export function drawTank(ctx, tank, { active, charging, time }) {
   else drawTurnMarker(ctx, tank, time);
 }
 
-function drawBarrel(ctx, tank) {
+function drawBarrel(ctx, tank, colors) {
   const pivot = tank.pivot;
   const tip = tank.barrelTip;
   ctx.lineCap = 'round';
@@ -34,12 +40,12 @@ function drawBarrel(ctx, tank) {
   ctx.lineWidth = 9;
   ctx.stroke();
 
-  ctx.strokeStyle = tank.dark;
+  ctx.strokeStyle = colors.dark;
   ctx.lineWidth = 5;
   ctx.stroke();
 }
 
-function drawBody(ctx, tank) {
+function drawBody(ctx, tank, colors) {
   const w = TANK.width;
   const h = TANK.height;
 
@@ -71,7 +77,7 @@ function drawBody(ctx, tank) {
   ctx.lineTo(w / 2 - 7, -h);
   ctx.lineTo(w / 2 - 2, -7);
   ctx.closePath();
-  ctx.fillStyle = tank.color;
+  ctx.fillStyle = colors.color;
   ctx.fill();
   ctx.stroke();
 
@@ -88,6 +94,22 @@ function drawBody(ctx, tank) {
   ctx.roundRect(-w / 2 + 9, -h + 2.5, w - 24, 2.5, 1.5);
   ctx.fill();
 
+  ctx.restore();
+}
+
+/** Дым над подбитым танком: клубы поднимаются, растут и тают. */
+function drawSmoke(ctx, tank, time) {
+  ctx.save();
+  for (let i = 0; i < 4; i++) {
+    const phase = (time * 0.5 + i / 4) % 1;
+    const x = tank.x + Math.sin(phase * 6 + i * 2) * 6;
+    const y = tank.y - TANK.height - 6 - phase * 55;
+    ctx.globalAlpha = 0.55 * (1 - phase);
+    ctx.beginPath();
+    ctx.arc(x, y, 5 + phase * 11, 0, Math.PI * 2);
+    ctx.fillStyle = '#55555f';
+    ctx.fill();
+  }
   ctx.restore();
 }
 

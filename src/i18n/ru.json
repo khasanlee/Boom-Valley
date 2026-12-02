@@ -11,5 +11,18 @@
   "hud.wind": "Ветер",
   "hud.windCalm": "штиль",
   "hud.newMap": "Новая карта",
-  "hud.controls": "Мышь — угол · Зажми Пробел или левую кнопку мыши — набор силы · Отпусти — выстрел"
+  "hud.controls": "Мышь — угол · Зажми Пробел или ЛКМ — сила, отпусти — выстрел · A / D — ехать",
+  "hud.moves": "Движение",
+  "mode.score": "На очки",
+  "mode.hp": "Выживание",
+  "score.points": "очк.",
+  "score.shots": "Выстрелы",
+  "result.winner": "{name} победил!",
+  "result.draw": "Ничья!",
+  "result.score": "Очки",
+  "result.hp": "Здоровье",
+  "result.hits": "Попадания",
+  "result.damage": "Урон по сопернику",
+  "result.best": "Лучший выстрел",
+  "result.again": "Ещё раз"
 }

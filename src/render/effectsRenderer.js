@@ -1,4 +1,4 @@
-// Отрисовка снарядов (со следом) и взрывов.
+// Отрисовка снарядов (со следом), взрывов и всплывающего урона.
 
 import { OUTLINE_COLOR } from '../config.js';
 import { easeOutCubic } from '../core/math.js';
@@ -83,6 +83,27 @@ export function drawExplosion(ctx, explosion) {
     ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
   }
   ctx.globalAlpha = 1;
+}
+
+/** Всплывающий текст: «выпрыгивает», поднимается и тает. */
+export function drawFloatingText(ctx, text) {
+  const t = text.progress;
+  const pop = t < 0.15 ? 0.6 + (t / 0.15) * 0.6 : 1.2 - Math.min(0.2, (t - 0.15) * 0.6);
+
+  ctx.save();
+  ctx.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+  ctx.translate(text.x, text.y);
+  ctx.scale(pop, pop);
+  ctx.font = '900 22px ui-rounded, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = OUTLINE_COLOR;
+  ctx.strokeText(text.text, 0, 0);
+  ctx.fillStyle = text.color;
+  ctx.fillText(text.text, 0, 0);
+  ctx.restore();
 }
 
 function fillCircle(ctx, x, y, r, color) {

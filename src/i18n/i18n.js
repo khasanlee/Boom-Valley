@@ -15,9 +15,16 @@ function loadLanguage() {
   return saved in DICTIONARIES ? saved : 'ru';
 }
 
-/** Текст по ключу на текущем языке. Если перевода нет — русский, затем сам ключ. */
-export function t(key) {
-  return DICTIONARIES[current][key] ?? DICTIONARIES.ru[key] ?? key;
+/**
+ * Текст по ключу на текущем языке. Если перевода нет — русский, затем сам ключ.
+ * Подстановки: t('result.winner', { name: 'Игрок 1' }) заменит {name} в тексте.
+ */
+export function t(key, params) {
+  let text = DICTIONARIES[current][key] ?? DICTIONARIES.ru[key] ?? key;
+  if (params) {
+    for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, value);
+  }
+  return text;
 }
 
 export function getLanguage() {

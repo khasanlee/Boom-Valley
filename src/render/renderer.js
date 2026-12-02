@@ -2,7 +2,7 @@
 
 import { WORLD } from '../config.js';
 import { Background } from './background.js';
-import { drawExplosion, drawProjectile } from './effectsRenderer.js';
+import { drawExplosion, drawFloatingText, drawProjectile } from './effectsRenderer.js';
 import { drawTank } from './tankRenderer.js';
 
 export class Renderer {
@@ -43,6 +43,7 @@ export class Renderer {
     }
     for (const projectile of game.projectiles) drawProjectile(ctx, projectile);
     for (const explosion of game.explosions) drawExplosion(ctx, explosion);
+    for (const text of game.floatingTexts) drawFloatingText(ctx, text);
 
     ctx.restore();
   }

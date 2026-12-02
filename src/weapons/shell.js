@@ -5,4 +5,5 @@ export const shell = {
   id: 'shell',
   nameKey: 'weapon.shell',
   explosionRadius: 30, // радиус воронки и взрыва, px
+  damage: 30, // урон при прямом попадании; чем дальше от центра взрыва, тем меньше
 };
