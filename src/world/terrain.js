@@ -88,6 +88,25 @@ export class Terrain {
     this.redraw(x0 - 3, x1 + 3);
   }
 
+  /** Насыпать круг земли (Насыпь). Трава на новой земле не растёт — там голый грунт. */
+  addCircle(cx, cy, radius) {
+    const { width, height, mask } = this;
+    const r2 = radius * radius;
+    const x0 = Math.max(0, Math.floor(cx - radius));
+    const x1 = Math.min(width - 1, Math.ceil(cx + radius));
+    const y0 = Math.max(0, Math.floor(cy - radius));
+    const y1 = Math.min(height - 1, Math.ceil(cy + radius));
+
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - cy;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx;
+        if (dx * dx + dy * dy <= r2) mask[y * width + x] = 1;
+      }
+    }
+    this.redraw(x0 - 3, x1 + 3);
+  }
+
   /** Перерисовать столбцы от x0 до x1 включительно. */
   redraw(x0 = 0, x1 = this.width - 1) {
     x0 = Math.max(0, x0);

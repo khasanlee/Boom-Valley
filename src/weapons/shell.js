@@ -1,9 +1,20 @@
 // «Снаряд» — обычный выстрел, базовое оружие.
-// Каждое оружие описывается объектом с параметрами; на этапе 4 сюда добавятся остальные.
+import { CATEGORY, defineWeapon } from './defineWeapon.js';
 
-export const shell = {
+export const shell = defineWeapon({
   id: 'shell',
-  nameKey: 'weapon.shell',
-  explosionRadius: 30, // радиус воронки и взрыва, px
-  damage: 30, // урон при прямом попадании; чем дальше от центра взрыва, тем меньше
-};
+  category: CATEGORY.BASIC,
+  draftWeight: 10,
+  explosionRadius: 30,
+  damage: 30,
+  icon: [
+    '........',
+    '..kkkk..',
+    '.kgwggk.',
+    '.kwgggk.',
+    '.kggggk.',
+    '.kggggk.',
+    '..kkkk..',
+    '........',
+  ],
+});

@@ -1,4 +1,4 @@
-// Панель справа от поля: сколько движений осталось, оружие, ветер.
+// Панель справа от поля: ветер и сколько движений осталось. Оружие — в ui/arsenalPanel.js.
 // Чей ход, видно по табло на поле и стрелке над танком; угол и сила — по прицелу и шкале над танком.
 
 import { RULES } from '../config.js';
@@ -18,7 +18,6 @@ export class Hud {
     const find = (name) => root.querySelector(`[data-hud="${name}"]`);
     this.el = {
       moves: find('moves'),
-      weapon: find('weapon'),
       windArrow: find('wind-arrow'),
       windValue: find('wind-value'),
     };
@@ -47,9 +46,6 @@ export class Hud {
       el.moves.textContent = '■'.repeat(tank.movesLeft) + '□'.repeat(RULES.movesPerPlayer - tank.movesLeft);
     });
 
-    cache.sync('weapon', game.weapon.nameKey, (key) => {
-      el.weapon.textContent = t(key);
-    });
     cache.sync('wind', game.wind.display, (wind) => {
       el.windArrow.textContent = wind > 0 ? '→' : wind < 0 ? '←' : '';
       el.windValue.textContent = wind === 0 ? t('hud.windCalm') : Math.abs(wind);

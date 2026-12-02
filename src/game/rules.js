@@ -8,17 +8,24 @@ export const WIN_MODE = {
   HP: 'hp', // «Выживание»: у танков есть здоровье
 };
 
+/** Как игроки получают оружие перед боем. */
+export const WEAPON_MODE = {
+  DRAFT: 'draft', // по очереди из общего пула; кто первый — решает жребий
+  RANDOM: 'random', // каждому — случайный сбалансированный набор
+};
+
 /**
  * Урон от взрыва по танку.
- * Прямое попадание — полный урон оружия; иначе урон падает с расстоянием от центра взрыва.
+ * Прямое попадание — полный урон; иначе урон падает с расстоянием от центра взрыва.
  */
-export function explosionDamage({ tank, x, y, radius, weapon, direct }) {
-  if (direct) return weapon.damage;
+export function explosionDamage({ tank, x, y, radius, damage, direct }) {
+  if (damage <= 0) return 0;
+  if (direct) return damage;
   const center = tank.center;
   const distance = Math.hypot(center.x - x, center.y - y);
   const reach = radius + TANK.hitRadius * 0.6; // взрыв задевает танк краем
   if (distance >= reach) return 0;
-  return Math.round(weapon.damage * (1 - distance / reach));
+  return Math.round(damage * (1 - distance / reach));
 }
 
 /** Урон от падения с высоты (в пикселях). */

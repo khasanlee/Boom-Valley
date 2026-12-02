@@ -17,7 +17,7 @@
     -2px -2px 0 var(--wood-dark), 0 4px 0 var(--wood-dark);
 
   /* Ширина поля: влезает в окно вместе с панелью справа и рамкой. */
-  --frame-width: min(calc(100vw - 330px), calc((100vh - 170px) * 16 / 9));
+  --frame-width: min(calc(100vw - 360px), calc((100vh - 170px) * 16 / 9));
 
   font-family: 'Hork Beans', 'JetBrains Mono', ui-monospace, monospace;
   color: var(--wood-text);
@@ -130,7 +130,12 @@ body {
   color: #9fb8a3;
 }
 
-/* Режимы — две надписи на одной табличке */
+/* Режимы — по две надписи на табличке */
+.topbar-center {
+  display: flex;
+  gap: 10px;
+}
+
 .nav {
   display: flex;
   gap: 18px;
@@ -196,7 +201,17 @@ body.is-aiming #game-canvas {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: 200px;
+  width: 230px;
+}
+
+.sidebar-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sidebar-row .panel-value {
+  font-size: 22px;
 }
 
 .panel {
@@ -408,4 +423,294 @@ body.is-aiming #game-canvas {
 
 .result-table td {
   font-size: 20px;
+}
+
+/* ─── Иконки оружия ─── */
+
+.weapon-icon,
+.draft-pick-icon {
+  display: block;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 2px 0 rgba(42, 22, 12, 0.6));
+}
+
+/* Цвет категории оружия — полоска слева у строки и карточки */
+.cat-basic {
+  --cat-color: #c9b98a;
+}
+.cat-tricky {
+  --cat-color: #7fd3e0;
+}
+.cat-terrain {
+  --cat-color: #a5806a;
+}
+.cat-power {
+  --cat-color: #e8625a;
+}
+.cat-skill {
+  --cat-color: #b48ce0;
+}
+
+/* ─── Арсенал на панели справа ─── */
+
+.arsenal-panel {
+  align-items: stretch;
+  text-align: left;
+}
+
+.arsenal-panel .panel-label {
+  text-align: center;
+}
+
+.arsenal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.arsenal-list.is-locked {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.arsenal-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 6px 2px 4px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.1;
+  color: var(--wood-text);
+  text-align: left;
+  text-shadow: var(--pixel-outline);
+  background: none;
+  border: none;
+  border-left: 4px solid var(--cat-color);
+  cursor: pointer;
+}
+
+.arsenal-item:hover {
+  color: var(--wood-text);
+  background: rgba(42, 22, 12, 0.18);
+}
+
+.arsenal-item.is-selected {
+  color: #ffe9a8;
+  background: rgba(42, 22, 12, 0.38);
+  box-shadow: inset 0 0 0 2px var(--player-color);
+}
+
+.arsenal-name {
+  flex: 1;
+}
+
+.arsenal-count {
+  color: var(--wood-text);
+}
+
+.arsenal-empty {
+  padding: 6px 0;
+  font-size: 15px;
+  text-align: center;
+  color: var(--wood-text-dim);
+  text-shadow: var(--pixel-outline);
+}
+
+.arsenal-desc {
+  min-height: 3.6em;
+  margin: 4px 0 2px;
+  padding-top: 6px;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--wood-text);
+  text-shadow: var(--pixel-outline);
+  border-top: 2px dashed #6a4529;
+}
+
+.arsenal-hint {
+  font-size: 12px;
+  text-align: center;
+  color: var(--wood-text-dim);
+  text-shadow: var(--pixel-outline);
+}
+
+/* ─── Драфт ─── */
+
+body.is-drafting .scoreboard {
+  visibility: hidden;
+}
+
+.draft-overlay {
+  background: rgba(38, 51, 42, 0.7);
+}
+
+.draft-box {
+  width: min(94%, 880px);
+  max-height: 96%;
+  overflow: auto;
+  padding: 0 8px 4px;
+  text-shadow: var(--pixel-outline);
+  animation: drop-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.draft-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.draft-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 400;
+  color: #ffe9a8;
+}
+
+.draft-status {
+  margin-left: auto;
+  font-size: 20px;
+}
+
+/* Монетка-жребий: пиксельный кружок, который «крутится», меняя цвета игроков */
+.draft-coin {
+  width: 22px;
+  height: 22px;
+  background: var(--coin-color);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.25);
+}
+
+.draft-coin.is-spinning {
+  animation: coin-spin 0.32s steps(4) infinite;
+}
+
+@keyframes coin-spin {
+  0% {
+    transform: scaleX(1);
+    background: var(--coin-a);
+  }
+  50% {
+    transform: scaleX(0.1);
+    background: var(--coin-a);
+  }
+  51% {
+    background: var(--coin-b);
+  }
+  100% {
+    transform: scaleX(1);
+    background: var(--coin-b);
+  }
+}
+
+.draft-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.draft-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 6px 4px 4px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.05;
+  color: var(--wood-text);
+  text-align: left;
+  text-shadow: var(--pixel-outline);
+  background: rgba(42, 22, 12, 0.3);
+  border: none;
+  border-left: 4px solid var(--cat-color);
+  cursor: pointer;
+}
+
+.draft-card:hover:not(:disabled) {
+  background: rgba(42, 22, 12, 0.55);
+  box-shadow: inset 0 0 0 2px #ffe9a8;
+}
+
+.draft-card:disabled {
+  cursor: default;
+}
+
+/* Взятая карточка: рамка цвета игрока, сама приглушена */
+.draft-card.is-taken {
+  opacity: 0.45;
+  box-shadow: inset 0 0 0 3px var(--taker-color);
+}
+
+/* Нельзя взять (лимит мощного оружия) */
+.draft-card.is-locked {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.draft-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.draft-desc {
+  min-height: 2.6em;
+  margin: 8px 0;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--wood-text-dim);
+}
+
+.draft-desc b {
+  font-weight: 400;
+  color: #ffe9a8;
+}
+
+.draft-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.draft-picks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px;
+  font-size: 15px;
+  border-left: 4px solid transparent;
+}
+
+.draft-picks.is-current {
+  background: rgba(42, 22, 12, 0.35);
+  border-left-color: var(--card-color);
+}
+
+.draft-picks-name {
+  width: 90px;
+  flex-shrink: 0;
+}
+
+.draft-picks-icons {
+  display: flex;
+  gap: 3px;
+}
+
+.draft-pick-icon,
+.draft-pick-slot {
+  width: 20px;
+  height: 20px;
+}
+
+.draft-pick-slot {
+  background: rgba(42, 22, 12, 0.3);
 }

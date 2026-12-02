@@ -1,4 +1,6 @@
 // Отрисовка снарядов (со следом), взрывов и всплывающего урона — в пиксель-арте.
+//
+// Как выглядит снаряд, задаёт его look (см. поле look у оружия).
 
 import { OUTLINE_COLOR } from '../config.js';
 import { easeOutCubic } from '../core/math.js';
@@ -9,9 +11,74 @@ const CREAM = '#f8f8f1';
 // Цвета взрыва: от края к центру.
 const BLAST_COLORS = ['#e8625a', '#ef9a5c', '#f6d58e', '#fffaf0'];
 const SMOKE_COLOR = '#c5d3cc';
+const TELEPORT_COLORS = ['#7fd3e0', '#b48ce0', CREAM];
+
+// След за снарядом: цвет по виду снаряда.
+const TRAIL_COLORS = {
+  meteor: '#ef9a5c',
+  lava: '#ef9a5c',
+  homing: '#b48ce0',
+  nuke: '#c5d3cc',
+};
+
+// Как рисовать каждый вид снаряда. x, y — пиксели холста.
+const LOOKS = {
+  ball: (ctx, x, y) => drawBall(ctx, x, y, 2, OUTLINE_COLOR, CREAM),
+  small: (ctx, x, y) => {
+    pixelRect(ctx, x - 1, y, 3, 1, OUTLINE_COLOR);
+    pixelRect(ctx, x, y - 1, 1, 3, OUTLINE_COLOR);
+  },
+  heavy: (ctx, x, y) => drawBall(ctx, x, y, 3, OUTLINE_COLOR, CREAM),
+  big: (ctx, x, y) => {
+    drawBall(ctx, x, y, 4, OUTLINE_COLOR, CREAM);
+    pixelRect(ctx, x - 3, y, 7, 1, '#e8625a'); // красная полоса — «опасно»
+  },
+  bullet: (ctx, x, y) => {
+    pixelRect(ctx, x - 1, y - 1, 3, 3, OUTLINE_COLOR);
+    pixelRect(ctx, x, y, 1, 1, '#f6d58e');
+  },
+  bomblet: (ctx, x, y) => {
+    pixelRect(ctx, x - 1, y - 1, 3, 3, OUTLINE_COLOR);
+    pixelRect(ctx, x - 1, y - 1, 1, 1, '#8d9993');
+  },
+  homing: (ctx, x, y) => {
+    drawBall(ctx, x, y, 2, OUTLINE_COLOR, '#7fd3e0');
+    pixelRect(ctx, x, y, 1, 1, '#b48ce0');
+  },
+  dirt: (ctx, x, y) => {
+    drawBall(ctx, x, y, 3, '#6b4a33', '#a5806a');
+    pixelRect(ctx, x + 1, y + 1, 1, 1, '#4a3222');
+  },
+  lava: (ctx, x, y, projectile) => {
+    if (projectile.data.pooled) {
+      // Застывающая лужа: плоская и мерцает.
+      pixelRect(ctx, x - 3, y - 1, 7, 2, '#e8625a');
+      pixelRect(ctx, x - 2, y - 1, 4, 1, (projectile.age * 8) % 2 < 1 ? '#f6d58e' : '#ef9a5c');
+      return;
+    }
+    pixelRect(ctx, x - 1, y - 2, 3, 4, '#e8625a');
+    pixelRect(ctx, x - 2, y - 1, 5, 2, '#e8625a');
+    pixelRect(ctx, x, y - 1, 1, 2, '#f6d58e');
+  },
+  meteor: (ctx, x, y) => {
+    drawBall(ctx, x, y, 3, '#4a3222', '#a5806a');
+    pixelRect(ctx, x - 2, y - 3, 3, 1, '#ef9a5c'); // раскалённый край сверху
+    pixelRect(ctx, x - 3, y - 2, 1, 2, '#f6d58e');
+  },
+  nuke: (ctx, x, y) => {
+    // Бомба носом вниз: корпус, стабилизаторы сверху.
+    pixelRect(ctx, x - 3, y - 7, 7, 3, OUTLINE_COLOR);
+    pixelRect(ctx, x - 2, y - 6, 5, 1, '#8d9993');
+    pixelRect(ctx, x - 2, y - 5, 5, 8, OUTLINE_COLOR);
+    pixelRect(ctx, x - 1, y - 4, 3, 6, '#8d9993');
+    pixelRect(ctx, x - 1, y - 4, 1, 4, '#c5d3cc');
+    pixelRect(ctx, x - 1, y, 3, 1, '#f6d58e'); // жёлтая полоса
+    pixelRect(ctx, x - 1, y + 3, 3, 1, OUTLINE_COLOR);
+  },
+};
 
 export function drawProjectile(ctx, projectile) {
-  drawTrail(ctx, projectile.trail);
+  if (projectile.mode === 'fly') drawTrail(ctx, projectile.trail, TRAIL_COLORS[projectile.look] ?? CREAM);
 
   const x = toPx(projectile.x);
   const y = toPx(projectile.y);
@@ -19,17 +86,20 @@ export function drawProjectile(ctx, projectile) {
     drawOffscreenMarker(ctx, x);
     return;
   }
+  (LOOKS[projectile.look] ?? LOOKS.ball)(ctx, x, y, projectile);
+}
 
-  // Ядро 4×4 со срезанными углами и бликом.
-  pixelRect(ctx, x - 1, y - 2, 2, 4, OUTLINE_COLOR);
-  pixelRect(ctx, x - 2, y - 1, 4, 2, OUTLINE_COLOR);
-  pixelRect(ctx, x - 1, y - 1, 1, 1, CREAM);
+/** Круглое ядро со срезанными углами и бликом. r — «радиус» в пикселях холста. */
+function drawBall(ctx, x, y, r, color, highlight) {
+  pixelRect(ctx, x - r + 1, y - r, r * 2 - 1, r * 2 + 1, color);
+  pixelRect(ctx, x - r, y - r + 1, r * 2 + 1, r * 2 - 1, color);
+  pixelRect(ctx, x - r + 1, y - r + 1, 1, 1, highlight);
 }
 
 /** След из точек: к хвосту реже и прозрачнее. */
-function drawTrail(ctx, trail) {
+function drawTrail(ctx, trail, color) {
   ctx.save();
-  ctx.fillStyle = CREAM;
+  ctx.fillStyle = color;
   for (let i = 0; i < trail.length; i += 2) {
     ctx.globalAlpha = (i / trail.length) * 0.9;
     ctx.fillRect(toPx(trail[i].x), toPx(trail[i].y), 1, 1);
@@ -49,6 +119,21 @@ export function drawExplosion(ctx, explosion) {
   const y = toPx(explosion.y);
   const radius = toPx(explosion.radius);
 
+  if (explosion.style === 'blast') drawBlast(ctx, x, y, radius, t);
+  else if (explosion.style === 'dust') drawDust(ctx, x, y, radius, t);
+  else if (explosion.style === 'teleport') drawTeleport(ctx, x, y, radius, t);
+
+  ctx.save();
+  for (const p of explosion.particles) {
+    if (p.life <= 0) continue;
+    ctx.globalAlpha = Math.min(1, (p.life / p.maxLife) * 1.5);
+    const size = p.size > 3.5 ? 2 : 1;
+    pixelRect(ctx, toPx(p.x), toPx(p.y), size, size, p.color);
+  }
+  ctx.restore();
+}
+
+function drawBlast(ctx, x, y, radius, t) {
   if (t < 0.5) {
     // Огненный шар: концентрические круги, центр сжимается.
     const r = radius * (0.5 + 0.65 * easeOutCubic(Math.min(1, t * 2.2)));
@@ -64,13 +149,25 @@ export function drawExplosion(ctx, explosion) {
     pixelCircle(ctx, x, y - Math.round((t - 0.5) * 10), radius * (1.1 - (t - 0.5)), SMOKE_COLOR);
     ctx.restore();
   }
+}
 
+/** Облако пыли (Насыпь): мягкое, без огня. */
+function drawDust(ctx, x, y, radius, t) {
   ctx.save();
-  for (const p of explosion.particles) {
-    if (p.life <= 0) continue;
-    ctx.globalAlpha = Math.min(1, (p.life / p.maxLife) * 1.5);
-    const size = p.size > 3.5 ? 2 : 1;
-    pixelRect(ctx, toPx(p.x), toPx(p.y), size, size, p.color);
+  ctx.globalAlpha = 0.7 * (1 - t);
+  pixelCircle(ctx, x, y - Math.round(t * 6), radius * (0.6 + 0.5 * easeOutCubic(t)), '#d9c9a8');
+  ctx.restore();
+}
+
+/** Вспышка телепорта: расходящиеся кольца и столб света. */
+function drawTeleport(ctx, x, y, radius, t) {
+  ctx.save();
+  ctx.globalAlpha = 1 - t;
+  const beam = Math.max(1, Math.round(4 * (1 - t)));
+  pixelRect(ctx, x - Math.floor(beam / 2), 0, beam, y + 4, TELEPORT_COLORS[2]);
+  for (let i = 0; i < 3; i++) {
+    const r = radius * (0.3 + easeOutCubic(t) * (0.6 + i * 0.35));
+    pixelRing(ctx, x, y, r, TELEPORT_COLORS[i % 2]);
   }
   ctx.restore();
 }

@@ -1,15 +1,23 @@
-// Снаряд в полёте: позиция, скорость и хвост (след) для отрисовки.
+// Снаряд: позиция, скорость, сила взрыва и хвост (след) для отрисовки.
+//
+// mode — как снаряд сейчас движется: 'fly' (летит), 'roll' (катится), 'tunnel' (роет землю).
+// data — место для особых данных оружия (число отскоков, «это бомбочка кассеты» и т.п.).
 
 const TRAIL_LENGTH = 40; // сколько последних точек хранить для следа
 
 export class Projectile {
-  constructor({ x, y, vx, vy, owner, weapon }) {
+  constructor({ x, y, vx, vy, owner, weapon, radius, damage, look, data }) {
     this.x = x;
     this.y = y;
     this.vx = vx;
     this.vy = vy;
     this.owner = owner; // танк, который выстрелил
     this.weapon = weapon;
+    this.radius = radius ?? weapon.explosionRadius;
+    this.damage = damage ?? weapon.damage;
+    this.look = look ?? weapon.look;
+    this.mode = 'fly';
+    this.data = { ...data };
     this.age = 0;
     this.alive = true;
     this.trail = [];

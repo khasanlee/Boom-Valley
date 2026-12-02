@@ -14,6 +14,7 @@ export class Pointer {
     this.inside = false; // курсор над полем
     this.down = false; // левая кнопка зажата
     this.pressed = false; // нажатие ещё не обработано игрой
+    this.wheel = 0; // прокрутка колеса: < 0 — вверх, > 0 — вниз (ещё не обработана)
 
     element.addEventListener('pointermove', (event) => this.updatePosition(event));
     element.addEventListener('pointerenter', (event) => this.updatePosition(event));
@@ -36,6 +37,14 @@ export class Pointer {
     element.addEventListener('pointercancel', () => {
       this.down = false;
     });
+    element.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault(); // колесо меняет оружие, страница не прокручивается
+        this.wheel += Math.sign(event.deltaY);
+      },
+      { passive: false },
+    );
     window.addEventListener('blur', () => {
       this.down = false;
     });
@@ -57,7 +66,15 @@ export class Pointer {
     return was;
   }
 
+  /** Прокрутка колеса с прошлой проверки: -1, 0 или 1. */
+  consumeWheel() {
+    const value = Math.sign(this.wheel);
+    this.wheel = 0;
+    return value;
+  }
+
   clearPressed() {
     this.pressed = false;
+    this.wheel = 0;
   }
 }

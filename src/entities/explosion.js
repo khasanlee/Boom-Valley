@@ -1,17 +1,27 @@
-// Взрыв: анимация огненного шара и разлетающиеся комья земли/искры.
+// Взрыв и похожие эффекты: анимация и разлетающиеся частицы.
 // На игру не влияет — только картинка. Воронку в земле вырезает игра в момент взрыва.
+//
+// style: 'blast' — огненный взрыв; 'dust' — облако земли (Насыпь); 'teleport' — вспышка телепорта.
 
 const PARTICLE_GRAVITY = 500;
-const FIRE_COLORS = ['#ffb703', '#ff7b00', '#fff3b0'];
+const FIRE_COLORS = ['#f6d58e', '#ef9a5c', '#e8625a'];
+const TELEPORT_COLORS = ['#7fd3e0', '#b48ce0', '#f8f8f1'];
 
 export class Explosion {
-  constructor({ x, y, radius, dirtColors }) {
+  constructor({ x, y, radius, dirtColors, style = 'blast' }) {
     this.x = x;
     this.y = y;
     this.radius = radius;
+    this.style = style;
     this.age = 0;
-    this.duration = 0.55;
-    this.particles = createParticles(x, y, radius, dirtColors);
+    this.duration = style === 'teleport' ? 0.7 : 0.55;
+    // Цвета частиц: [«огонь», «земля»] для каждого стиля.
+    const colors = {
+      blast: [FIRE_COLORS, dirtColors],
+      dust: [dirtColors, dirtColors],
+      teleport: [TELEPORT_COLORS, TELEPORT_COLORS],
+    };
+    this.particles = createParticles(x, y, radius, ...colors[style]);
   }
 
   update(dt) {
@@ -34,7 +44,7 @@ export class Explosion {
   }
 }
 
-function createParticles(x, y, radius, dirtColors) {
+function createParticles(x, y, radius, fireColors, dirtColors) {
   const count = Math.round(10 + radius * 0.5);
   const particles = [];
   for (let i = 0; i < count; i++) {
@@ -42,7 +52,7 @@ function createParticles(x, y, radius, dirtColors) {
     const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4;
     const speed = 120 + Math.random() * radius * 7;
     const isFire = Math.random() < 0.35;
-    const colors = isFire ? FIRE_COLORS : dirtColors;
+    const colors = isFire ? fireColors : dirtColors;
     const life = 0.5 + Math.random() * 0.6;
     particles.push({
       x,

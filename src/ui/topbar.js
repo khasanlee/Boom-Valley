@@ -1,5 +1,5 @@
-// Верхняя строка: название карты, режим партии, «Новая карта», переключатель языка.
-// Режим здесь временно — на этапе 7 его выбор переедет в меню перед партией.
+// Верхняя строка: название карты, режим партии, способ получить оружие, «Новая карта», язык.
+// Режимы здесь временно — на этапе 7 его выбор переедет в меню перед партией.
 
 import { getLanguage, onLanguageChange, setLanguage, t } from '../i18n/i18n.js';
 import { SyncCache } from './syncCache.js';
@@ -7,7 +7,7 @@ import { SyncCache } from './syncCache.js';
 export class Topbar {
   /**
    * @param {ParentNode} root
-   * @param {{getGame: () => object, onNewGame: (mode?: string) => void}} handlers
+   * @param {{getGame: () => object, onNewGame: (changes?: {mode?: string, weaponMode?: string}) => void}} handlers
    */
   constructor(root, { getGame, onNewGame }) {
     this.getGame = getGame;
@@ -17,6 +17,7 @@ export class Topbar {
     this.el = {
       mapName: find('map-name'),
       modeButtons: root.querySelectorAll('[data-mode]'),
+      weaponModeButtons: root.querySelectorAll('[data-weapon-mode]'),
       newMap: find('new-map'),
       language: find('language'),
     };
@@ -24,7 +25,13 @@ export class Topbar {
     // После клика убираем фокус с кнопки, чтобы Пробел (выстрел) не «нажал» её ещё раз.
     for (const button of this.el.modeButtons) {
       button.addEventListener('click', () => {
-        onNewGame(button.dataset.mode);
+        onNewGame({ mode: button.dataset.mode });
+        button.blur();
+      });
+    }
+    for (const button of this.el.weaponModeButtons) {
+      button.addEventListener('click', () => {
+        onNewGame({ weaponMode: button.dataset.weaponMode });
         button.blur();
       });
     }
@@ -50,6 +57,11 @@ export class Topbar {
     this.cache.sync('mode', game.mode, (mode) => {
       for (const button of el.modeButtons) {
         button.classList.toggle('is-selected', button.dataset.mode === mode);
+      }
+    });
+    this.cache.sync('weaponMode', game.weaponMode, (weaponMode) => {
+      for (const button of el.weaponModeButtons) {
+        button.classList.toggle('is-selected', button.dataset.weaponMode === weaponMode);
       }
     });
     this.cache.sync('language', getLanguage(), (language) => {

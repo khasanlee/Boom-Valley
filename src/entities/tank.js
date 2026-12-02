@@ -9,11 +9,12 @@ import { clamp, degToRad } from '../core/math.js';
 const MAX_TILT = 0.45; // максимальный наклон корпуса на склоне, радианы
 
 export class Tank {
-  constructor({ id, nameKey, color, dark, x, angle, power, hp, shots, moves }) {
+  constructor({ id, nameKey, color, dark, light, x, angle, power, hp, moves }) {
     this.id = id;
     this.nameKey = nameKey;
     this.color = color;
     this.dark = dark;
+    this.light = light;
 
     this.x = x;
     this.y = 0; // нижняя точка гусениц
@@ -28,13 +29,47 @@ export class Tank {
     this.hp = hp; // здоровье (режим «Выживание»)
     this.score = 0; // очки (режим «На очки»)
     this.destroyed = false;
-    this.shotsLeft = shots;
+    this.arsenal = []; // оставшееся оружие (одно оружие = один ход)
+    this.selectedWeapon = null;
     this.movesLeft = moves;
     this.fallStartY = 0; // откуда начал падать — для урона от падения
 
     // Статистика для экрана итогов.
     this.stats = { shots: 0, hits: 0, damage: 0, bestShot: 0 };
   }
+
+  // ─── Оружие ───
+
+  get shotsLeft() {
+    return this.arsenal.length;
+  }
+
+  setArsenal(list) {
+    this.arsenal = [...list];
+    this.selectedWeapon = this.arsenal[0] ?? null;
+  }
+
+  selectWeapon(weapon) {
+    if (this.arsenal.includes(weapon)) this.selectedWeapon = weapon;
+  }
+
+  /** Переключить на следующий (delta = 1) или предыдущий (-1) вид оружия. */
+  cycleWeapon(delta) {
+    const kinds = [...new Set(this.arsenal)];
+    if (kinds.length === 0) return;
+    const index = kinds.indexOf(this.selectedWeapon);
+    this.selectedWeapon = kinds[(index + delta + kinds.length) % kinds.length];
+  }
+
+  /** Убрать выбранное оружие из арсенала (выстрел) и вернуть его. */
+  takeSelectedWeapon() {
+    const weapon = this.selectedWeapon;
+    this.arsenal.splice(this.arsenal.indexOf(weapon), 1);
+    if (!this.arsenal.includes(weapon)) this.selectedWeapon = this.arsenal[0] ?? null;
+    return weapon;
+  }
+
+  // ─── Положение ───
 
   /** Центр башни — отсюда растёт ствол. Учитывает наклон корпуса. */
   get pivot() {

@@ -14,10 +14,11 @@ const TILT_STEP = 0.15; // наклон корпуса ступеньками �
 /**
  * @param {CanvasRenderingContext2D} ctx холст низкого разрешения
  * @param {import('../entities/tank.js').Tank} tank
- * @param {{active:boolean, charging:boolean, time:number}} options
- *   active — этот танк сейчас ходит; charging — игрок набирает силу
+ * @param {{active:boolean, charging:boolean, aimGuide:boolean, time:number}} options
+ *   active — этот танк сейчас ходит; charging — игрок набирает силу;
+ *   aimGuide — показывать пунктир прицела (нет у оружия без ствола: телепорт, авиаудар)
  */
-export function drawTank(ctx, tank, { active, charging, time }) {
+export function drawTank(ctx, tank, { active, charging, aimGuide = true, time }) {
   const colors = tank.destroyed ? WRECK_COLORS : tank;
   drawBarrel(ctx, tank, colors);
   drawBody(ctx, tank, colors);
@@ -28,7 +29,7 @@ export function drawTank(ctx, tank, { active, charging, time }) {
   }
   if (!active) return;
 
-  drawAimGuide(ctx, tank, charging);
+  if (aimGuide) drawAimGuide(ctx, tank, charging);
   if (charging) drawChargeBar(ctx, tank);
   else drawTurnMarker(ctx, tank, time);
 }

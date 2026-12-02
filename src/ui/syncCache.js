@@ -12,6 +12,11 @@ export class SyncCache {
     apply(value);
   }
 
+  /** Забыть одно значение — при следующем sync оно применится заново. */
+  forget(key) {
+    this.values.delete(key);
+  }
+
   /** Забыть всё — при следующем sync всё перерисуется (например, после смены языка). */
   reset() {
     this.values.clear();

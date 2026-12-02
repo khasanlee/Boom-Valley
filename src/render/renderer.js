@@ -4,6 +4,7 @@
 // (image-rendering: pixelated) — так получается чёткий пиксель-арт.
 
 import { RENDER, WORLD } from '../config.js';
+import { drawActor, drawTargetMarker } from './actorRenderer.js';
 import { Background } from './background.js';
 import { drawExplosion, drawFloatingText, drawProjectile } from './effectsRenderer.js';
 import { drawTank } from './tankRenderer.js';
@@ -47,12 +48,25 @@ export class Renderer {
     this.background.draw(ctx);
     ctx.drawImage(game.terrain.canvas, 0, 0, WIDTH, HEIGHT);
 
+    const weapon = game.currentTank.selectedWeapon;
     for (const tank of game.tanks) {
       const active = tank === game.currentTank && game.isAiming;
-      drawTank(ctx, tank, { active, charging: active && game.charging, time: this.time });
+      drawTank(ctx, tank, {
+        active,
+        charging: active && game.charging,
+        aimGuide: active && !weapon?.instant, // у телепорта и авиаудара нет прицела
+        time: this.time,
+      });
     }
     for (const projectile of game.projectiles) drawProjectile(ctx, projectile);
     for (const explosion of game.explosions) drawExplosion(ctx, explosion);
+    for (const actor of game.actors) drawActor(ctx, actor);
+
+    // Оружие с наведением кликом: показываем, куда упадёт.
+    if (game.isAiming && weapon?.targeting === 'point' && game.pointer.inside) {
+      const x = game.pointer.x;
+      drawTargetMarker(ctx, x, game.terrain.surfaceY(x), game.currentTank.color, this.time);
+    }
 
     drawWater(ctx, game.map.palette, WIDTH, HEIGHT, this.time);
     for (const text of game.floatingTexts) drawFloatingText(ctx, text);

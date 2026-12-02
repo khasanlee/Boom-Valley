@@ -1,10 +1,12 @@
-// Партия: местность, танки, ветер, снаряды, очерёдность ходов, урон и конец игры.
+// Партия: местность, танки, ветер, оружие, снаряды, очерёдность ходов, урон и конец игры.
 //
-// Ход проходит через состояния:
-//   aiming    — игрок наводит ствол мышью, набирает силу (Пробел / левая кнопка) или едет (A / D);
+// Партия проходит через состояния:
+//   draft     — игроки по очереди выбирают оружие (если выбран драфт);
+//   aiming    — игрок наводит ствол мышью, набирает силу (Пробел / левая кнопка),
+//               меняет оружие (Q / E, колесо) или едет (A / D);
 //   moving    — танк едет;
-//   flying    — снаряд летит;
-//   resolving — взрыв отыгрывается, танки падают; затем ход переходит к сопернику;
+//   flying    — оружие работает: летят снаряды, летит самолёт, идут отложенные события;
+//   resolving — взрывы отыгрываются, танки падают; затем ход переходит к сопернику;
 //   gameOver  — партия закончена, показываются итоги.
 
 import { CHARGE, MOVE, PHYSICS, PLAYERS, RULES, TANK, TIMING, WORLD } from '../config.js';
@@ -13,14 +15,16 @@ import { Explosion } from '../entities/explosion.js';
 import { FloatingText } from '../entities/floatingText.js';
 import { Projectile } from '../entities/projectile.js';
 import { Tank } from '../entities/tank.js';
-import { WEAPONS } from '../weapons/index.js';
 import { Terrain } from '../world/terrain.js';
 import { generateHeights } from '../world/terrainGenerator.js';
 import { Wind } from '../world/wind.js';
+import { createRandomArsenal } from './arsenal.js';
 import { isOutOfWorld, traceSegment } from './collision.js';
-import { WIN_MODE, decideResult, explosionDamage, fallDamage } from './rules.js';
+import { Draft } from './draft.js';
+import { WEAPON_MODE, WIN_MODE, decideResult, explosionDamage, fallDamage } from './rules.js';
 
 export const GAME_STATE = {
+  DRAFT: 'draft',
   AIMING: 'aiming',
   MOVING: 'moving',
   FLYING: 'flying',
@@ -29,11 +33,14 @@ export const GAME_STATE = {
 };
 
 const DESTROY_EXPLOSION_RADIUS = 46;
+const DAMAGE_COLOR = '#f6d06b';
+const SELF_DAMAGE_COLOR = '#f8f8f1';
 
 export class Game {
-  constructor({ map, mode = WIN_MODE.SCORE, input, pointer, rng }) {
+  constructor({ map, mode = WIN_MODE.SCORE, weaponMode = WEAPON_MODE.DRAFT, input, pointer, rng }) {
     this.map = map;
     this.mode = mode;
+    this.weaponMode = weaponMode;
     this.input = input; // клавиатура
     this.pointer = pointer; // мышь над полем
     this.rng = rng;
@@ -48,7 +55,6 @@ export class Game {
           ...player,
           x: Math.round(map.spawn[player.id] * WORLD.width),
           hp: RULES.startHp,
-          shots: RULES.shotsPerPlayer,
           moves: RULES.movesPerPlayer,
         }),
     );
@@ -57,20 +63,31 @@ export class Game {
     this.wind = new Wind(rng);
     this.wind.randomize();
 
-    this.weapon = WEAPONS.shell; // пока одно оружие; выбор оружия — этап 4
     this.projectiles = [];
+    this.incoming = []; // снаряды, появившиеся во время обновления (добавятся в конце шага)
+    this.timers = []; // отложенные события: { delay, action }
+    this.actors = []; // самолёты и прочее, что живёт своей жизнью
     this.explosions = [];
     this.floatingTexts = [];
 
     this.currentIndex = 0;
     this.turn = 1;
-    this.state = GAME_STATE.AIMING;
     this.charging = false; // игрок сейчас набирает силу
     this.drive = null; // текущая поездка танка: { dir, remaining, progress }
-    this.shot = null; // текущий выстрел: { shooter, damage } — для статистики
+    this.shot = null; // текущий ход: { shooter, damage } — для статистики
     this.result = null; // итог партии: { winner, draw }
     this.resolveTimer = 0;
     this.shake = 0; // сила тряски экрана, px
+
+    if (weaponMode === WEAPON_MODE.DRAFT) {
+      this.draft = new Draft({ tanks: this.tanks, rng });
+      this.state = GAME_STATE.DRAFT;
+    } else {
+      this.draft = null;
+      for (const tank of this.tanks) tank.setArsenal(createRandomArsenal(rng));
+      this.currentIndex = rng.int(0, this.tanks.length - 1);
+      this.state = GAME_STATE.AIMING;
+    }
   }
 
   get currentTank() {
@@ -85,35 +102,54 @@ export class Game {
     return this.state === GAME_STATE.GAME_OVER;
   }
 
+  get isDrafting() {
+    return this.state === GAME_STATE.DRAFT;
+  }
+
   opponentOf(tank) {
     return this.tanks.find((other) => other !== tank);
   }
 
+  // ─── Драфт ───
+
+  pickDraftCard(uid) {
+    if (!this.isDrafting) return false;
+    const picked = this.draft.pick(uid);
+    if (this.draft.isDone) this.startBattle();
+    return picked;
+  }
+
+  startBattle() {
+    for (const tank of this.tanks) tank.setArsenal(this.draft.picksOf(tank));
+    // Первым стреляет тот, кто выбирал вторым, — так честнее.
+    this.currentIndex = this.tanks.indexOf(this.opponentOf(this.draft.firstPicker));
+    this.clearPressed();
+    this.state = GAME_STATE.AIMING;
+  }
+
   // ─── Действия игрока ───
 
-  fire() {
+  /**
+   * Применить выбранное оружие.
+   * @param {{targetX?: number}} options targetX — точка на карте для оружия с прицелом по клику
+   */
+  fire(options = {}) {
     const tank = this.currentTank;
-    if (!this.isAiming || tank.shotsLeft <= 0) return;
+    if (!this.isAiming || !tank.selectedWeapon) return;
 
-    tank.shotsLeft -= 1;
+    const weapon = tank.takeSelectedWeapon();
     tank.stats.shots += 1;
-    tank.lastPower = tank.power;
+    if (!weapon.instant) tank.lastPower = tank.power;
     this.shot = { shooter: tank, damage: 0 };
-
-    const tip = tank.barrelTip;
-    const speed = (tank.power / TANK.maxPower) * PHYSICS.maxShotSpeed;
-    const a = degToRad(tank.angle);
-    this.projectiles.push(
-      new Projectile({
-        x: tip.x,
-        y: tip.y,
-        vx: Math.cos(a) * speed,
-        vy: -Math.sin(a) * speed,
-        owner: tank,
-        weapon: this.weapon,
-      }),
-    );
+    this.charging = false;
     this.state = GAME_STATE.FLYING;
+
+    if (weapon.fire) weapon.fire(this, tank, options);
+    else this.launchProjectile(tank, weapon);
+  }
+
+  selectWeapon(weapon) {
+    if (this.isAiming && !this.charging) this.currentTank.selectWeapon(weapon);
   }
 
   /** Начать поездку влево (-1) или вправо (1). Если ехать некуда — движение не тратится. */
@@ -128,10 +164,111 @@ export class Game {
     return true;
   }
 
+  // ─── Инструменты для оружия (вызываются из файлов в папке weapons) ───
+
+  /** Выпустить снаряд из ствола танка. angleOffset — отклонение в градусах, speedFactor — множитель силы. */
+  launchProjectile(tank, weapon, { angleOffset = 0, speedFactor = 1, ...extra } = {}) {
+    const tip = tank.barrelTip;
+    const speed = (tank.power / TANK.maxPower) * PHYSICS.maxShotSpeed * speedFactor;
+    const a = degToRad(tank.angle + angleOffset);
+    return this.spawnProjectile({
+      x: tip.x,
+      y: tip.y,
+      vx: Math.cos(a) * speed,
+      vy: -Math.sin(a) * speed,
+      owner: tank,
+      weapon,
+      ...extra,
+    });
+  }
+
+  spawnProjectile(options) {
+    const projectile = new Projectile(options);
+    this.incoming.push(projectile);
+    return projectile;
+  }
+
+  /** Выполнить action через delay секунд (пока длится ход). */
+  schedule(delay, action) {
+    this.timers.push({ delay, action });
+  }
+
+  /** Добавить «актёра» — объект с update(dt) и флагом done (например, самолёт). */
+  addActor(actor) {
+    this.actors.push(actor);
+  }
+
+  /** Взрыв снаряда там, где он сейчас; overrides — другой радиус или урон (например, малый взрыв Прыгуна). */
+  explodeProjectile(projectile, directTank = null, overrides = {}) {
+    this.explode(projectile.x, projectile.y, {
+      radius: projectile.radius,
+      damage: projectile.damage,
+      attacker: projectile.owner,
+      directTank,
+      ...overrides,
+    });
+  }
+
+  /** Взрыв: воронка в земле, анимация и урон по танкам. */
+  explode(x, y, { radius, damage, attacker, directTank = null }) {
+    if (radius <= 0) return;
+    this.terrain.carveCircle(x, y, radius);
+    this.spawnEffect(x, y, radius, 'blast');
+
+    for (const tank of this.tanks) {
+      const amount = explosionDamage({ tank, x, y, radius, damage, direct: tank === directTank });
+      if (amount > 0) this.applyDamage(tank, amount, attacker);
+    }
+  }
+
+  /** Только картинка, без урона и воронки: style — 'blast', 'dust' или 'teleport'. */
+  spawnEffect(x, y, radius, style) {
+    const { dirt, dirtDark, grass } = this.map.palette;
+    this.explosions.push(new Explosion({ x, y, radius, style, dirtColors: [dirt, dirtDark, grass] }));
+    if (style === 'blast') this.shake = Math.min(14, this.shake + radius * 0.2);
+  }
+
+  /**
+   * Нанести урон танку.
+   * «На очки»: урон по сопернику — очки стрелявшему; урон по себе — очки сопернику.
+   * «Выживание»: урон отнимает здоровье.
+   */
+  applyDamage(target, amount, attacker) {
+    if (target.destroyed) return;
+
+    if (this.mode === WIN_MODE.HP) {
+      amount = Math.min(amount, target.hp);
+      target.hp -= amount;
+    } else {
+      const receiver = target === attacker ? this.opponentOf(target) : attacker;
+      receiver.score += amount;
+    }
+
+    if (target !== attacker) {
+      attacker.stats.damage += amount;
+      if (this.shot?.shooter === attacker) this.shot.damage += amount;
+    }
+
+    this.floatingTexts.push(
+      new FloatingText({
+        x: target.x,
+        y: target.y - TANK.height - 30,
+        text: `-${amount}`,
+        color: target === attacker ? SELF_DAMAGE_COLOR : DAMAGE_COLOR,
+      }),
+    );
+
+    if (this.mode === WIN_MODE.HP && target.hp <= 0) this.destroyTank(target);
+  }
+
   // ─── Обновление (вызывается 120 раз в секунду) ───
 
   update(dt) {
     switch (this.state) {
+      case GAME_STATE.DRAFT:
+        this.clearPressed();
+        this.draft.update(dt);
+        break;
       case GAME_STATE.AIMING:
         this.handleAimInput(dt);
         break;
@@ -141,8 +278,10 @@ export class Game {
         break;
       case GAME_STATE.FLYING:
         this.clearPressed();
+        this.updateTimers(dt);
+        this.updateActors(dt);
         this.updateProjectiles(dt);
-        if (this.projectiles.length === 0) {
+        if (this.isTurnActionFinished()) {
           this.state = GAME_STATE.RESOLVING;
           this.resolveTimer = TIMING.afterImpactDelay;
         }
@@ -172,21 +311,43 @@ export class Game {
   handleAimInput(dt) {
     const { input, pointer } = this;
     const tank = this.currentTank;
+    const weapon = tank.selectedWeapon;
 
     // Угол: ствол смотрит на курсор, пока курсор над полем.
     if (pointer.inside) tank.aimAt(pointer.x, pointer.y);
 
-    // Движение: A / ← — влево, D / → — вправо. Нажатия считываем всегда, чтобы они не «копились».
+    // Нажатия считываем всегда, чтобы они не «копились» на потом.
     const left = input.consumePressed('KeyA') | input.consumePressed('ArrowLeft');
     const right = input.consumePressed('KeyD') | input.consumePressed('ArrowRight');
-    if (!this.charging && (left || right) && this.startDrive(left ? -1 : 1)) return;
-
-    // Сила: нажали — начинаем с минимума; держим — растёт; отпустили — выстрел.
+    const prev = input.consumePressed('KeyQ');
+    const next = input.consumePressed('KeyE');
+    const wheel = pointer.consumeWheel();
     const keyPressed = input.consumePressed('Space');
     const mousePressed = pointer.consumePressed();
 
     if (!this.charging) {
-      if ((keyPressed || mousePressed) && tank.shotsLeft > 0) {
+      // Смена оружия: Q / E или колесо мыши.
+      if (prev || wheel < 0) tank.cycleWeapon(-1);
+      if (next || wheel > 0) tank.cycleWeapon(1);
+      // Движение: A / ← — влево, D / → — вправо.
+      if ((left || right) && this.startDrive(left ? -1 : 1)) return;
+    }
+    if (!weapon) return;
+
+    // Оружие «сразу» (телепорт, авиаудар) срабатывает по нажатию, без набора силы.
+    if (weapon.instant) {
+      if (!(keyPressed || mousePressed)) return;
+      if (weapon.targeting === 'point') {
+        if (pointer.inside) this.fire({ targetX: pointer.x }); // авиаудару нужна точка на карте
+      } else {
+        this.fire();
+      }
+      return;
+    }
+
+    // Сила: нажали — начинаем с минимума; держим — растёт; отпустили — выстрел.
+    if (!this.charging) {
+      if (keyPressed || mousePressed) {
         this.charging = true;
         tank.setPower(CHARGE.minPower);
       }
@@ -197,10 +358,7 @@ export class Game {
     tank.setPower(Math.min(CHARGE.maxPower, tank.power + growth));
 
     const held = input.isDown('Space') || pointer.down;
-    if (!held) {
-      this.charging = false;
-      this.fire();
-    }
+    if (!held) this.fire();
   }
 
   updateDrive(dt) {
@@ -232,8 +390,30 @@ export class Game {
     this.pointer.clearPressed();
   }
 
+  updateTimers(dt) {
+    const due = [];
+    for (const timer of this.timers) {
+      timer.delay -= dt;
+      if (timer.delay <= 0) due.push(timer);
+    }
+    this.timers = this.timers.filter((timer) => timer.delay > 0);
+    for (const timer of due) timer.action();
+    this.flushIncoming();
+  }
+
+  updateActors(dt) {
+    for (const actor of this.actors) actor.update(dt, this);
+    this.actors = this.actors.filter((actor) => !actor.done);
+    this.flushIncoming();
+  }
+
   updateProjectiles(dt) {
     for (const projectile of this.projectiles) {
+      if (!projectile.alive) continue;
+
+      // Своё движение оружия (качение, рытьё, рассыпание…). true — обычный полёт не нужен.
+      if (projectile.weapon.update?.(this, projectile, dt)) continue;
+
       const from = projectile.step(dt, PHYSICS.gravity, this.wind.accel);
       const ignoreTank = projectile.age < PHYSICS.ownerSafeTime ? projectile.owner : null;
       const hit = traceSegment(from, projectile, {
@@ -243,38 +423,31 @@ export class Game {
       });
 
       if (hit) {
-        this.explode(hit.x, hit.y, projectile.weapon, projectile.owner, hit.tank);
-        projectile.alive = false;
+        projectile.x = hit.x;
+        projectile.y = hit.y;
+        // impact вернёт true, если снаряд продолжает жить (отскок, качение, рытьё).
+        projectile.alive = projectile.weapon.impact(this, projectile, hit) === true;
       } else if (isOutOfWorld(projectile, WORLD) || projectile.age > PHYSICS.maxFlightTime) {
         projectile.alive = false;
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.alive);
+    this.flushIncoming();
   }
 
-  // ─── Взрывы и урон ───
-
-  /**
-   * @param {object} weapon оружие, которым выстрелили
-   * @param {Tank} attacker кто стрелял
-   * @param {Tank|null} directTank в какой танк попали напрямую (если попали)
-   */
-  explode(x, y, weapon, attacker, directTank) {
-    const radius = weapon.explosionRadius;
-    this.terrain.carveCircle(x, y, radius);
-    this.spawnExplosion(x, y, radius);
-
-    for (const tank of this.tanks) {
-      const damage = explosionDamage({ tank, x, y, radius, weapon, direct: tank === directTank });
-      if (damage > 0) this.applyDamage(tank, damage, attacker);
-    }
+  /** Добавить снаряды, появившиеся за этот шаг. */
+  flushIncoming() {
+    if (this.incoming.length === 0) return;
+    this.projectiles.push(...this.incoming);
+    this.incoming = [];
   }
 
-  spawnExplosion(x, y, radius) {
-    const { dirt, dirtDark, grass } = this.map.palette;
-    this.explosions.push(new Explosion({ x, y, radius, dirtColors: [dirt, dirtDark, grass] }));
-    this.shake = Math.min(12, this.shake + radius * 0.2);
+  /** Оружие отработало: ничего не летит, самолётов нет, отложенных событий нет. */
+  isTurnActionFinished() {
+    return this.projectiles.length === 0 && this.timers.length === 0 && this.actors.length === 0;
   }
+
+  // ─── Урон от падения и уничтожение ───
 
   applyFallDamage(tank, height) {
     const damage = fallDamage(height);
@@ -282,42 +455,9 @@ export class Game {
     if (damage > 0) this.applyDamage(tank, damage, this.shot?.shooter ?? this.currentTank);
   }
 
-  /**
-   * Нанести урон танку.
-   * «На очки»: урон по сопернику — очки стрелявшему; урон по себе — очки сопернику.
-   * «Выживание»: урон отнимает здоровье.
-   */
-  applyDamage(target, amount, attacker) {
-    if (target.destroyed) return;
-
-    if (this.mode === WIN_MODE.HP) {
-      amount = Math.min(amount, target.hp);
-      target.hp -= amount;
-    } else {
-      const receiver = target === attacker ? this.opponentOf(target) : attacker;
-      receiver.score += amount;
-    }
-
-    if (target !== attacker) {
-      attacker.stats.damage += amount;
-      if (this.shot?.shooter === attacker) this.shot.damage += amount;
-    }
-
-    this.floatingTexts.push(
-      new FloatingText({
-        x: target.x,
-        y: target.y - TANK.height - 30,
-        text: `-${amount}`,
-        color: target === attacker ? '#f8f8f1' : '#f6d06b',
-      }),
-    );
-
-    if (this.mode === WIN_MODE.HP && target.hp <= 0) this.destroyTank(target);
-  }
-
   destroyTank(tank) {
     tank.destroyed = true;
-    this.spawnExplosion(tank.x, tank.center.y, DESTROY_EXPLOSION_RADIUS);
+    this.spawnEffect(tank.x, tank.center.y, DESTROY_EXPLOSION_RADIUS, 'blast');
   }
 
   // ─── Смена хода и конец партии ───
@@ -351,7 +491,7 @@ export class Game {
   }
 
   nextTurn() {
-    // Следующий игрок, у которого остались выстрелы.
+    // Следующий игрок, у которого осталось оружие.
     for (let i = 1; i <= this.tanks.length; i++) {
       const index = (this.currentIndex + i) % this.tanks.length;
       if (this.tanks[index].shotsLeft > 0) {
