@@ -21,3 +21,11 @@ export function rgbToPixel([r, g, b]) {
 }
 
 export const hexToPixel = (hex, shade = 0) => rgbToPixel(shadeRgb(hexToRgb(hex), shade));
+
+/** Смешать два цвета: t = 0 → первый, t = 1 → второй. Возвращает CSS-строку. */
+export function mixHex(a, b, t) {
+  const ca = hexToRgb(a);
+  const cb = hexToRgb(b);
+  const c = ca.map((v, i) => Math.round(v + (cb[i] - v) * t));
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+}

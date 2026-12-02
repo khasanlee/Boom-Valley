@@ -68,9 +68,9 @@ export class Hud {
       el.powerBlock.classList.toggle('is-charging', charging);
     });
 
-    // Движение: ● — осталось, ○ — потрачено.
+    // Движение: ■ — осталось, □ — потрачено.
     cache.sync('moves', tank.movesLeft, (left) => {
-      el.moves.textContent = '●'.repeat(left) + '○'.repeat(RULES.movesPerPlayer - left);
+      el.moves.textContent = '■'.repeat(left) + '□'.repeat(RULES.movesPerPlayer - left);
     });
 
     cache.sync('weapon', game.weapon.nameKey, (key) => {

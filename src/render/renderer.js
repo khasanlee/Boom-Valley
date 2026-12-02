@@ -1,15 +1,23 @@
-// Главный рендерер: рисует кадр игры по слоям — фон, земля, танки, снаряды, взрывы.
+// Главный рендерер: рисует кадр по слоям — фон, земля, танки, снаряды, взрывы, вода, цифры урона.
+//
+// Холст имеет уменьшенное разрешение (640×360), а CSS растягивает его без сглаживания
+// (image-rendering: pixelated) — так получается чёткий пиксель-арт.
 
-import { WORLD } from '../config.js';
+import { RENDER, WORLD } from '../config.js';
 import { Background } from './background.js';
 import { drawExplosion, drawFloatingText, drawProjectile } from './effectsRenderer.js';
 import { drawTank } from './tankRenderer.js';
+import { drawWater } from './water.js';
+
+const WIDTH = WORLD.width / RENDER.pixelScale;
+const HEIGHT = WORLD.height / RENDER.pixelScale;
 
 export class Renderer {
   constructor(canvas) {
-    canvas.width = WORLD.width;
-    canvas.height = WORLD.height;
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
     this.ctx = canvas.getContext('2d');
+    this.ctx.imageSmoothingEnabled = false;
     this.time = 0;
     this.background = null;
     this.backgroundGame = null;
@@ -21,21 +29,23 @@ export class Renderer {
 
     // Новая партия → новый фон под палитру её карты.
     if (this.backgroundGame !== game) {
-      this.background = new Background(game.map.palette, WORLD.width, WORLD.height);
+      this.background = new Background(game.map.palette, WIDTH, HEIGHT);
       this.backgroundGame = game;
     }
     this.background.update(dt, game.wind.accel);
 
-    ctx.fillStyle = '#1b1b2f';
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+    ctx.fillStyle = game.map.palette.skyTop;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     ctx.save();
+    // Тряска экрана — целыми пикселями, чтобы картинка не размывалась.
     if (game.shake > 0) {
-      ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
+      const amount = game.shake / RENDER.pixelScale;
+      ctx.translate(Math.round((Math.random() - 0.5) * amount), Math.round((Math.random() - 0.5) * amount));
     }
 
-    this.background.draw(ctx, this.time);
-    ctx.drawImage(game.terrain.canvas, 0, 0);
+    this.background.draw(ctx);
+    ctx.drawImage(game.terrain.canvas, 0, 0, WIDTH, HEIGHT);
 
     for (const tank of game.tanks) {
       const active = tank === game.currentTank && game.isAiming;
@@ -43,6 +53,8 @@ export class Renderer {
     }
     for (const projectile of game.projectiles) drawProjectile(ctx, projectile);
     for (const explosion of game.explosions) drawExplosion(ctx, explosion);
+
+    drawWater(ctx, game.map.palette, WIDTH, HEIGHT, this.time);
     for (const text of game.floatingTexts) drawFloatingText(ctx, text);
 
     ctx.restore();

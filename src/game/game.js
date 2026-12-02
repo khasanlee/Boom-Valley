@@ -308,7 +308,7 @@ export class Game {
         x: target.x,
         y: target.y - TANK.height - 30,
         text: `-${amount}`,
-        color: target === attacker ? '#ffffff' : '#ffe066',
+        color: target === attacker ? '#f8f8f1' : '#f6d06b',
       }),
     );
 

@@ -1,5 +1,5 @@
 // Табло поверх поля: карточка каждого игрока в своём углу.
-// «На очки» — большое число очков; «Выживание» — полоска здоровья. Плюс сколько выстрелов осталось.
+// Крупное число: очки («На очки») или здоровье («Выживание», ещё и полоска). Плюс сколько выстрелов осталось.
 
 import { RULES } from '../config.js';
 import { onLanguageChange, t } from '../i18n/i18n.js';
@@ -37,11 +37,11 @@ export class Scoreboard {
           <span class="score-name"></span>
         </div>
         <div class="score-points"><span class="score-number"></span> <span class="score-unit"></span></div>
-        <div class="hp-bar"><div class="hp-fill"></div><span class="hp-text"></span></div>
+        <div class="hp-bar"><div class="hp-fill"></div></div>
         <div class="score-shots"></div>
       `;
       card.querySelector('.score-name').textContent = t(tank.nameKey);
-      card.querySelector('.score-unit').textContent = t('score.points');
+      card.querySelector('.score-unit').textContent = game.mode === WIN_MODE.HP ? 'HP' : t('score.points');
       card.classList.toggle('mode-hp', game.mode === WIN_MODE.HP);
       this.container.append(card);
       return {
@@ -49,7 +49,6 @@ export class Scoreboard {
         root: card,
         number: card.querySelector('.score-number'),
         hpFill: card.querySelector('.hp-fill'),
-        hpText: card.querySelector('.hp-text'),
         shots: card.querySelector('.score-shots'),
       };
     });
@@ -70,15 +69,16 @@ export class Scoreboard {
       this.cache.sync(key('active'), isTurn, (active) => {
         card.root.classList.toggle('is-active', active);
       });
-      this.cache.sync(key('score'), tank.score, (score) => {
-        card.number.textContent = score;
+      const hp = Math.max(0, tank.hp);
+      const value = game.mode === WIN_MODE.HP ? hp : tank.score;
+      this.cache.sync(key('value'), value, (shown) => {
+        card.number.textContent = shown;
         bump(card.number);
       });
-      this.cache.sync(key('hp'), tank.hp, (hp) => {
-        const share = Math.max(0, hp) / RULES.startHp;
+      this.cache.sync(key('hp'), hp, () => {
+        const share = hp / RULES.startHp;
         card.hpFill.style.width = `${share * 100}%`;
-        card.hpFill.style.background = share > 0.5 ? '#5cc93b' : share > 0.25 ? '#ffb703' : '#ff3b30';
-        card.hpText.textContent = `${Math.max(0, hp)} HP`;
+        card.hpFill.style.backgroundColor = share > 0.5 ? '#82b089' : share > 0.25 ? '#f2c46d' : '#e8625a';
       });
       this.cache.sync(key('shots'), tank.shotsLeft, (shots) => {
         card.shots.textContent = `${t('score.shots')}: ${shots}`;

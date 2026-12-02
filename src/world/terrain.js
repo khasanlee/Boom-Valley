@@ -1,4 +1,6 @@
 // Разрушаемая местность.
+// Земля хранится в полном разрешении (1280×720), а на экран выводится уменьшенной вдвое
+// без сглаживания — поэтому все узоры рассчитаны блоками 2×2.
 // Земля хранится как маска: для каждого пикселя 1 — земля, 0 — воздух.
 // Картинка земли рисуется попиксельно в отдельный canvas и перерисовывается
 // только в тех столбцах, которые изменились (после взрыва).
@@ -6,8 +8,8 @@
 import { hexToPixel } from '../core/color.js';
 
 const GRASS_DEPTH = 12; // толщина слоя травы от исходной поверхности, px
-const GRASS_LIGHT_DEPTH = 5; // светлая полоска травы сверху, px
-const DIRT_BAND_HEIGHT = 22; // высота «полосок» грунта, px
+const GRASS_LIGHT_DEPTH = 6; // светлая полоска травы сверху, px
+const DIRT_BAND_HEIGHT = 24; // высота «полосок» грунта, px
 
 export class Terrain {
   constructor(width, height, palette) {
@@ -82,8 +84,8 @@ export class Terrain {
         if (dx * dx + dy * dy <= r2) mask[y * width + x] = 0;
       }
     }
-    // +2 столбца по краям: у соседей мог появиться новый контур.
-    this.redraw(x0 - 2, x1 + 2);
+    // +3 столбца по краям: у соседей мог появиться новый контур (он проверяется на 2 px вбок).
+    this.redraw(x0 - 3, x1 + 3);
   }
 
   /** Перерисовать столбцы от x0 до x1 включительно. */
@@ -96,8 +98,11 @@ export class Terrain {
 
   paintColumn(x) {
     const { width, height, mask, pixels, colors, grassLine } = this;
+    // Узоры считаются блоками 2×2: на экране один блок = один пиксель пиксель-арта.
+    const bx = x >> 1;
     const grassTop = grassLine[x];
-    const bandOffset = Math.sin(x * 0.03) * 5; // полоски грунта слегка волнистые
+    const grassDepth = GRASS_DEPTH + (pixelHash(bx, 0) % 3) * 2; // неровный нижний край травы
+    const bandOffset = Math.round(Math.sin(bx * 0.06) * 3) * 2; // полосы грунта слегка волнистые
 
     for (let y = 0; y < height; y++) {
       const i = y * width + x;
@@ -106,27 +111,37 @@ export class Terrain {
         continue;
       }
 
+      const depth = y - grassTop;
       if (this.isEdge(x, y)) {
         pixels[i] = colors.outline;
-      } else if (y < grassTop + GRASS_LIGHT_DEPTH) {
+      } else if (depth < GRASS_LIGHT_DEPTH) {
         pixels[i] = colors.grassLight;
-      } else if (y < grassTop + GRASS_DEPTH) {
+      } else if (depth < grassDepth) {
         pixels[i] = colors.grass;
-      } else if (pixelHash(x, y) % 23 === 0) {
-        pixels[i] = colors.speck; // редкие камушки в грунте
       } else {
-        const band = Math.floor((y + bandOffset) / DIRT_BAND_HEIGHT) & 1;
-        pixels[i] = band ? colors.dirtDark : colors.dirt;
+        const by = y >> 1;
+        if (pixelHash(bx, by) % 31 === 0) {
+          pixels[i] = colors.speck; // редкие камушки
+          continue;
+        }
+        const shifted = y + bandOffset;
+        const band = Math.floor(shifted / DIRT_BAND_HEIGHT);
+        let dark = band & 1;
+        // На стыке полос — шахматный дизеринг, как в пиксель-арте.
+        if (shifted - band * DIRT_BAND_HEIGHT < 4 && (bx + by) & 1) dark ^= 1;
+        pixels[i] = dark ? colors.dirtDark : colors.dirt;
       }
     }
   }
 
-  /** Пиксель земли на границе с воздухом — рисуем его контуром (мультяшная обводка). */
+  /** Пиксель земли на границе с воздухом — рисуем его контуром (толщиной в 2 px = 1 пиксель на экране). */
   isEdge(x, y) {
     if (!this.isSolid(x, y - 1) || !this.isSolid(x, y - 2)) return true;
     // Боковые края мира не проверяем, чтобы вдоль рамки экрана не было обводки.
-    if (x > 0 && !this.isSolid(x - 1, y)) return true;
-    if (x < this.width - 1 && !this.isSolid(x + 1, y)) return true;
+    for (const dx of [-2, -1, 1, 2]) {
+      const nx = x + dx;
+      if (nx >= 0 && nx < this.width && !this.isSolid(nx, y)) return true;
+    }
     return false;
   }
 }

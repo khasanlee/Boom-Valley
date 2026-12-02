@@ -61,7 +61,7 @@ export class GameOverScreen {
           <thead><tr><th></th>${head}</tr></thead>
           <tbody>${body}</tbody>
         </table>
-        <button class="btn btn-big" data-action="again">${t('result.again')}</button>
+        <button class="btn btn-pill btn-arrow btn-big" data-action="again">${t('result.again')}</button>
       </div>
     `;
     const again = this.overlay.querySelector('[data-action="again"]');

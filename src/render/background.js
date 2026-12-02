@@ -1,137 +1,118 @@
-// Фон: небо, солнце с лучами, дальние холмы и облака, которые плывут по ветру.
-// Фон чисто декоративный и на игру не влияет.
+// Фон в стиле пиксель-арт: мятное небо полосами, облака, которые плывут по ветру,
+// дальний лес-силуэт и ближний лес из сосен. Фон декоративный и на игру не влияет.
+//
+// Небо и лес рисуются один раз в отдельные слои; каждый кадр двигаются только облака.
 
-const CLOUD_COUNT = 6;
-// Облако — несколько кругов: [смещение x, смещение y, радиус].
-const CLOUD_SHAPE = [
-  [0, 0, 22],
-  [24, -12, 28],
-  [54, -4, 24],
-  [78, 4, 18],
-  [36, 8, 22],
-];
+import { mixHex } from '../core/color.js';
+import { createLayer } from './pixel.js';
+import { createCloudSprite } from './sprites/cloud.js';
+import { drawPine } from './sprites/pine.js';
+
+const SKY_BANDS = 6;
 
 export class Background {
+  /**
+   * @param {object} palette палитра карты
+   * @param {number} width ширина холста низкого разрешения
+   * @param {number} height высота холста низкого разрешения
+   */
   constructor(palette, width, height) {
-    this.palette = palette;
     this.width = width;
     this.height = height;
-    this.clouds = Array.from({ length: CLOUD_COUNT }, () => ({
-      x: Math.random() * width,
-      y: 40 + Math.random() * height * 0.28,
-      scale: 0.6 + Math.random() * 0.7,
-      depth: 0.5 + Math.random() * 0.8, // дальние облака двигаются медленнее
-    }));
-    this.farHills = createFarHills(width, height);
-    this.skyGradient = null;
+    this.sky = createSkyLayer(palette, width, height);
+    this.scenery = createSceneryLayer(palette, width, height);
+    this.clouds = Array.from({ length: 5 }, (_, i) => {
+      const sprite = createCloudSprite(Math.round(50 + Math.random() * 70), palette);
+      return {
+        sprite,
+        x: (i / 5) * width + Math.random() * 40,
+        y: Math.round(18 + Math.random() * height * 0.3),
+        depth: 0.5 + Math.random() * 0.8, // дальние облака двигаются медленнее
+      };
+    });
   }
 
-  /** Облака плывут по ветру. */
+  /** Облака плывут по ветру (небольшая базовая скорость, чтобы не стояли в штиль). */
   update(dt, windAccel) {
+    const speed = windAccel * 0.3 + Math.sign(windAccel || 1) * 3;
     for (const cloud of this.clouds) {
-      // Небольшая базовая скорость, чтобы облака не стояли даже при слабом ветре.
-      const speed = windAccel * 0.8 + Math.sign(windAccel || 1) * 6;
       cloud.x += speed * cloud.depth * dt;
-      const span = this.width + 200;
-      if (cloud.x > this.width + 100) cloud.x -= span;
-      if (cloud.x < -100) cloud.x += span;
+      const w = cloud.sprite.width;
+      if (cloud.x > this.width + 10) cloud.x -= this.width + w + 20;
+      if (cloud.x < -w - 10) cloud.x += this.width + w + 20;
     }
   }
 
-  draw(ctx, time) {
-    const { palette, width, height } = this;
+  draw(ctx) {
+    ctx.drawImage(this.sky, 0, 0);
+    for (const cloud of this.clouds) ctx.drawImage(cloud.sprite, Math.round(cloud.x), cloud.y);
+    ctx.drawImage(this.scenery, 0, 0);
+  }
+}
 
-    if (!this.skyGradient) {
-      this.skyGradient = ctx.createLinearGradient(0, 0, 0, height);
-      this.skyGradient.addColorStop(0, palette.skyTop);
-      this.skyGradient.addColorStop(1, palette.skyBottom);
+/** Небо: несколько полос от тёмной к светлой, на стыках — шахматный дизеринг. */
+function createSkyLayer(palette, width, height) {
+  const { canvas, ctx } = createLayer(width, height);
+  const skyHeight = height * 0.6;
+  const colorOf = (band) => mixHex(palette.skyTop, palette.skyBottom, band / (SKY_BANDS - 1));
+
+  for (let y = 0; y < height; y++) {
+    const position = Math.min(1, y / skyHeight) * (SKY_BANDS - 1);
+    const band = Math.floor(position);
+    const frac = position - band;
+    ctx.fillStyle = colorOf(band);
+    ctx.fillRect(0, y, width, 1);
+
+    // В последней четверти полосы через пиксель подмешиваем следующий цвет.
+    if (frac > 0.75 && band < SKY_BANDS - 1) {
+      ctx.fillStyle = colorOf(band + 1);
+      for (let x = y % 2; x < width; x += 2) ctx.fillRect(x, y, 1, 1);
     }
-    ctx.fillStyle = this.skyGradient;
-    ctx.fillRect(0, 0, width, height);
-
-    drawSun(ctx, width * 0.82, height * 0.17, palette.sun, time);
-
-    // Дальние холмы в два слоя.
-    drawHillLayer(ctx, this.farHills.back, palette.farHillsShade, width, height);
-    drawHillLayer(ctx, this.farHills.front, palette.farHills, width, height);
-
-    for (const cloud of this.clouds) drawCloud(ctx, cloud, palette.cloud);
   }
+  return canvas;
 }
 
-function drawSun(ctx, x, y, color, time) {
-  ctx.save();
-  ctx.translate(x, y);
+/** Лес: дальний ряд бледных силуэтов и ближние группы сосен. */
+function createSceneryLayer(palette, width, height) {
+  const { canvas, ctx } = createLayer(width, height);
 
-  // Лучи медленно вращаются.
-  ctx.rotate(time * 0.15);
-  ctx.fillStyle = 'rgba(255, 230, 110, 0.35)';
-  for (let i = 0; i < 12; i++) {
-    ctx.rotate((Math.PI * 2) / 12);
-    ctx.beginPath();
-    ctx.moveTo(-7, -50);
-    ctx.lineTo(0, -78);
-    ctx.lineTo(7, -50);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  ctx.beginPath();
-  ctx.arc(0, 0, 40, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = 'rgba(240, 160, 40, 0.7)';
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawCloud(ctx, cloud, color) {
-  ctx.save();
-  ctx.translate(cloud.x, cloud.y);
-  ctx.scale(cloud.scale, cloud.scale);
-
-  // Сначала «тень-обводка», потом белые круги сверху.
-  ctx.fillStyle = 'rgba(70, 120, 180, 0.25)';
-  for (const [x, y, r] of CLOUD_SHAPE) {
-    ctx.beginPath();
-    ctx.arc(x, y + 4, r + 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = color;
-  for (const [x, y, r] of CLOUD_SHAPE) {
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-function createFarHills(width, height) {
-  const layer = (baseY, amp, freq, phase) => {
-    const points = [];
-    for (let x = 0; x <= width; x += 16) {
-      const y =
-        baseY +
-        Math.sin((x / width) * Math.PI * 2 * freq + phase) * amp +
-        Math.sin((x / width) * Math.PI * 2 * freq * 2.3 + phase * 1.7) * amp * 0.35;
-      points.push([x, y]);
-    }
-    return points;
+  // Дальний лес — сплошной ряд маленьких сосен одного цвета.
+  const farY = Math.round(height * 0.5);
+  const silhouette = {
+    foliage: palette.farTrees,
+    shade: palette.farTrees,
+    light: palette.farTrees,
+    outline: palette.farTrees,
+    trunk: palette.farTrees,
+    trunkDark: palette.farTrees,
   };
-  const r = Math.random() * Math.PI * 2;
-  return {
-    back: layer(height * 0.46, height * 0.05, 1.6, r),
-    front: layer(height * 0.53, height * 0.045, 2.2, r + 2),
-  };
-}
+  ctx.fillStyle = palette.farTrees;
+  ctx.fillRect(0, farY, width, height - farY);
+  for (let x = -4; x < width + 8; x += 5 + Math.floor(Math.random() * 6)) {
+    drawPine(ctx, x, farY + Math.floor(Math.random() * 3), 9 + Math.floor(Math.random() * 13), silhouette);
+  }
 
-function drawHillLayer(ctx, points, color, width, height) {
-  ctx.beginPath();
-  ctx.moveTo(0, height);
-  for (const [x, y] of points) ctx.lineTo(x, y);
-  ctx.lineTo(width, height);
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
+  // Ближний лес — группы деталированных сосен на своей полосе земли.
+  const midY = Math.round(height * 0.58);
+  ctx.fillStyle = palette.midGround;
+  ctx.fillRect(0, midY, width, height - midY);
+  const pine = {
+    foliage: palette.pineFoliage,
+    shade: palette.pineShade,
+    light: palette.pineLight,
+    outline: palette.pineOutline,
+    trunk: palette.trunk,
+    trunkDark: palette.trunkDark,
+  };
+  const groups = 5;
+  for (let g = 0; g < groups; g++) {
+    const center = ((g + 0.5) / groups) * width + (Math.random() - 0.5) * 50;
+    const count = 2 + Math.floor(Math.random() * 3);
+    // Сзади выше, спереди ниже — рисуем от дальних к ближним.
+    for (let i = 0; i < count; i++) {
+      const x = center + (i - count / 2) * (10 + Math.random() * 6);
+      drawPine(ctx, x, midY + 1 + Math.floor(Math.random() * 3), 26 + Math.floor(Math.random() * 26), pine);
+    }
+  }
+  return canvas;
 }

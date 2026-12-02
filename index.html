@@ -9,16 +9,33 @@
   <body>
     <main class="app">
       <header class="topbar">
-        <h1 class="logo">Boom <span>Valley</span></h1>
-        <span class="map-name" data-topbar="map-name"></span>
+        <div class="brand">
+          <!-- Пиксельный значок-танк -->
+          <svg class="logo-icon" viewBox="0 0 9 6" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="6" y="0" width="2" height="1" />
+            <rect x="3" y="1" width="4" height="1" />
+            <rect x="1" y="2" width="7" height="1" />
+            <rect x="0" y="3" width="9" height="1" />
+            <rect x="0" y="4" width="1" height="1" />
+            <rect x="2" y="4" width="1" height="1" />
+            <rect x="4" y="4" width="1" height="1" />
+            <rect x="6" y="4" width="1" height="1" />
+            <rect x="8" y="4" width="1" height="1" />
+            <rect x="1" y="5" width="7" height="1" />
+          </svg>
+          <h1 class="logo">Boom Valley</h1>
+          <span class="map-name" data-topbar="map-name"></span>
+        </div>
+
+        <!-- Режим партии (временно здесь; на этапе 7 переедет в меню) -->
+        <nav class="nav">
+          <button class="nav-link" data-mode="score" data-i18n="mode.score"></button>
+          <button class="nav-link" data-mode="hp" data-i18n="mode.hp"></button>
+        </nav>
+
         <div class="topbar-actions">
-          <!-- Режим партии (временно здесь; на этапе 7 переедет в меню) -->
-          <div class="segmented">
-            <button class="btn btn-small" data-mode="score" data-i18n="mode.score"></button>
-            <button class="btn btn-small" data-mode="hp" data-i18n="mode.hp"></button>
-          </div>
-          <button class="btn btn-small" data-topbar="new-map" data-i18n="hud.newMap"></button>
-          <button class="btn btn-small" data-topbar="language"></button>
+          <button class="btn btn-ghost" data-topbar="language"></button>
+          <button class="btn btn-pill btn-arrow" data-topbar="new-map" data-i18n="hud.newMap"></button>
         </div>
       </header>
 

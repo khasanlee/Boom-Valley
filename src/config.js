@@ -7,6 +7,14 @@ export const WORLD = {
   height: 720,
 };
 
+/**
+ * Отрисовка в стиле пиксель-арт: картинка рисуется в уменьшенном разрешении
+ * (1280×720 / 2 = 640×360) и растягивается без сглаживания — пиксели остаются чёткими.
+ */
+export const RENDER = {
+  pixelScale: 2, // сколько игровых пикселей в одном «художественном» пикселе
+};
+
 /** Физика полёта снарядов. */
 export const PHYSICS = {
   fixedDt: 1 / 120, // шаг симуляции, сек (физика считается 120 раз в секунду)
@@ -25,7 +33,7 @@ export const WIND = {
 /** Параметры танка. */
 export const TANK = {
   width: 40,
-  height: 16,
+  height: 18,
   barrelLength: 26,
   hitRadius: 20, // радиус попадания по танку
   fallGravity: 600, // ускорение падения танка, px/s²
@@ -47,8 +55,8 @@ export const CHARGE = {
 
 /** Игроки: цвет, стартовая позиция (доля ширины карты), стартовый прицел. */
 export const PLAYERS = [
-  { id: 0, nameKey: 'player.p1', color: '#ff5a4e', dark: '#b8322a', angle: 45, power: 60 },
-  { id: 1, nameKey: 'player.p2', color: '#3fa7ff', dark: '#1f6db8', angle: 135, power: 60 },
+  { id: 0, nameKey: 'player.p1', color: '#e8625a', dark: '#b8443e', light: '#f49a8f', angle: 45, power: 60 },
+  { id: 1, nameKey: 'player.p2', color: '#5b8fb5', dark: '#3d6788', light: '#8db7d4', angle: 135, power: 60 },
 ];
 
 /** Правила партии. */
@@ -77,5 +85,5 @@ export const TIMING = {
   afterImpactDelay: 0.6, // пауза после взрыва перед передачей хода, сек
 };
 
-/** Цвет контура в мультяшном стиле (танки, земля, взрывы). */
-export const OUTLINE_COLOR = '#1b1b2f';
+/** Цвет контура: мягкий тёмно-зелёный вместо чёрного (танки, взрывы, текст на поле). */
+export const OUTLINE_COLOR = '#2a4238';

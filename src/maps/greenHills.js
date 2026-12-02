@@ -1,5 +1,5 @@
 // Карта «Зелёные холмы» — первая и самая простая карта.
-// Карта = параметры генерации рельефа + палитра оформления.
+// Карта = параметры генерации рельефа + палитра оформления (спокойный пиксель-арт).
 
 export const greenHills = {
   id: 'greenHills',
@@ -21,17 +21,35 @@ export const greenHills = {
   },
 
   palette: {
-    skyTop: '#5ec4ff',
-    skyBottom: '#d9f3ff',
-    sun: '#ffe066',
-    farHills: '#a6dd8f',
-    farHillsShade: '#8fcf78',
-    cloud: '#ffffff',
-    terrainOutline: '#2f4a1f',
-    grassLight: '#86e35f',
-    grass: '#5cc93b',
-    dirt: '#c98a4b',
-    dirtDark: '#b3773c',
-    speck: '#8f5a2a',
+    // Небо и облака
+    skyTop: '#c4ddd2',
+    skyBottom: '#e2efe9',
+    cloud: '#f8f8f1',
+    cloudShade: '#dbe7e0',
+
+    // Дальний лес — бледный силуэт
+    farTrees: '#b9d3c6',
+
+    // Ближний лес
+    midGround: '#a9c8b7',
+    pineFoliage: '#94b9a4',
+    pineShade: '#7da790',
+    pineLight: '#afcdbb',
+    pineOutline: '#6a937e',
+    trunk: '#9b7567',
+    trunkDark: '#7e5c51',
+
+    // Земля
+    terrainOutline: '#3f5e50',
+    grassLight: '#a3cba5',
+    grass: '#82b089',
+    dirt: '#b8937b',
+    dirtDark: '#a5806a',
+    speck: '#8a6a55',
+
+    // Вода внизу экрана
+    water: '#9ec8c1',
+    waterLight: '#c9e2dd',
+    waterDark: '#82b3ac',
   },
 };

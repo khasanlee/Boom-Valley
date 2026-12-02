@@ -1,5 +1,8 @@
 // Точка входа: собирает игру из модулей и запускает игровой цикл.
 
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/700.css';
+import '@fontsource/jetbrains-mono/800.css';
 import './styles/main.css';
 
 import { PHYSICS, WORLD } from './config.js';
