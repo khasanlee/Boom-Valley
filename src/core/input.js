@@ -23,10 +23,6 @@ export class Input {
     return this.down.has(code);
   }
 
-  get isShiftDown() {
-    return this.isDown('ShiftLeft') || this.isDown('ShiftRight');
-  }
-
   /** Было ли нажатие; после проверки нажатие считается обработанным. */
   consumePressed(code) {
     const was = this.pressed.has(code);

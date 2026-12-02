@@ -1,11 +1,11 @@
 // Партия: местность, танки, ветер, снаряды и очерёдность ходов.
 //
 // Ход проходит через состояния:
-//   aiming    — игрок целится (угол/сила) и стреляет;
+//   aiming    — игрок наводит ствол мышью и набирает силу (Пробел / левая кнопка);
 //   flying    — снаряд летит;
 //   resolving — взрыв отыгрывается, танки падают; затем ход переходит к сопернику.
 
-import { PHYSICS, PLAYERS, TANK, TIMING, WORLD } from '../config.js';
+import { CHARGE, PHYSICS, PLAYERS, TANK, TIMING, WORLD } from '../config.js';
 import { degToRad } from '../core/math.js';
 import { Explosion } from '../entities/explosion.js';
 import { Projectile } from '../entities/projectile.js';
@@ -23,9 +23,10 @@ export const GAME_STATE = {
 };
 
 export class Game {
-  constructor({ map, input, rng }) {
+  constructor({ map, input, pointer, rng }) {
     this.map = map;
-    this.input = input;
+    this.input = input; // клавиатура
+    this.pointer = pointer; // мышь над полем
     this.rng = rng;
 
     const heights = generateHeights(WORLD.width, WORLD.height, map.terrain, map.spawn, rng);
@@ -47,6 +48,7 @@ export class Game {
     this.currentIndex = 0;
     this.turn = 1;
     this.state = GAME_STATE.AIMING;
+    this.charging = false; // игрок сейчас набирает силу
     this.resolveTimer = 0;
     this.shake = 0; // сила тряски экрана, px
   }
@@ -59,19 +61,12 @@ export class Game {
     return this.state === GAME_STATE.AIMING;
   }
 
-  // ─── Действия игрока (вызываются с клавиатуры и с панели) ───
-
-  setAngle(value) {
-    if (this.isAiming) this.currentTank.setAngle(value);
-  }
-
-  setPower(value) {
-    if (this.isAiming) this.currentTank.setPower(value);
-  }
+  // ─── Выстрел ───
 
   fire() {
     if (!this.isAiming) return;
     const tank = this.currentTank;
+    tank.lastPower = tank.power;
     const tip = tank.barrelTip;
     const speed = (tank.power / TANK.maxPower) * PHYSICS.maxShotSpeed;
     const a = degToRad(tank.angle);
@@ -97,7 +92,7 @@ export class Game {
         this.handleAimInput(dt);
         break;
       case GAME_STATE.FLYING:
-        this.input.clearPressed();
+        this.clearPressed();
         this.updateProjectiles(dt);
         if (this.projectiles.length === 0) {
           this.state = GAME_STATE.RESOLVING;
@@ -105,7 +100,7 @@ export class Game {
         }
         break;
       case GAME_STATE.RESOLVING:
-        this.input.clearPressed();
+        this.clearPressed();
         this.resolveTimer -= dt;
         if (this.resolveTimer <= 0 && this.isSettled()) this.nextTurn();
         break;
@@ -118,17 +113,38 @@ export class Game {
   }
 
   handleAimInput(dt) {
-    const { input } = this;
+    const { input, pointer } = this;
     const tank = this.currentTank;
-    const k = input.isShiftDown ? TANK.fineFactor : 1;
 
-    // Стрелка влево поворачивает ствол влево (угол растёт), вправо — вправо.
-    if (input.isDown('ArrowLeft')) tank.setAngle(tank.angle + TANK.angleSpeed * k * dt);
-    if (input.isDown('ArrowRight')) tank.setAngle(tank.angle - TANK.angleSpeed * k * dt);
-    if (input.isDown('ArrowUp')) tank.setPower(tank.power + TANK.powerSpeed * k * dt);
-    if (input.isDown('ArrowDown')) tank.setPower(tank.power - TANK.powerSpeed * k * dt);
+    // Угол: ствол смотрит на курсор, пока курсор над полем.
+    if (pointer.inside) tank.aimAt(pointer.x, pointer.y);
 
-    if (input.consumePressed('Space')) this.fire();
+    // Сила: нажали — начинаем с минимума; держим — растёт; отпустили — выстрел.
+    const keyPressed = input.consumePressed('Space');
+    const mousePressed = pointer.consumePressed();
+
+    if (!this.charging) {
+      if (keyPressed || mousePressed) {
+        this.charging = true;
+        tank.setPower(CHARGE.minPower);
+      }
+      return;
+    }
+
+    const growth = ((CHARGE.maxPower - CHARGE.minPower) / CHARGE.timeToFull) * dt;
+    tank.setPower(Math.min(CHARGE.maxPower, tank.power + growth));
+
+    const held = input.isDown('Space') || pointer.down;
+    if (!held) {
+      this.charging = false;
+      this.fire();
+    }
+  }
+
+  /** Забыть нажатия, сделанные, пока стрелять нельзя. */
+  clearPressed() {
+    this.input.clearPressed();
+    this.pointer.clearPressed();
   }
 
   updateProjectiles(dt) {
@@ -168,7 +184,8 @@ export class Game {
     this.currentIndex = (this.currentIndex + 1) % this.tanks.length;
     this.turn += 1;
     this.wind.randomize();
-    this.input.clearPressed();
+    this.clearPressed();
+    this.charging = false;
     this.state = GAME_STATE.AIMING;
   }
 }

@@ -1,6 +1,6 @@
 // Отрисовка танка в мультяшном стиле: толстый контур, яркий корпус, блик.
 
-import { OUTLINE_COLOR, TANK } from '../config.js';
+import { CHARGE, OUTLINE_COLOR, TANK } from '../config.js';
 import { degToRad } from '../core/math.js';
 
 const TRACK_COLOR = '#3a3a48';
@@ -9,15 +9,17 @@ const WHEEL_COLOR = '#9a9ab0';
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {import('../entities/tank.js').Tank} tank
- * @param {{active:boolean, time:number}} options active — этот танк сейчас ходит
+ * @param {{active:boolean, charging:boolean, time:number}} options
+ *   active — этот танк сейчас ходит; charging — игрок набирает силу
  */
-export function drawTank(ctx, tank, { active, time }) {
+export function drawTank(ctx, tank, { active, charging, time }) {
   drawBarrel(ctx, tank);
   drawBody(ctx, tank);
-  if (active) {
-    drawAimGuide(ctx, tank);
-    drawTurnMarker(ctx, tank, time);
-  }
+  if (!active) return;
+
+  drawAimGuide(ctx, tank, charging);
+  if (charging) drawChargeBar(ctx, tank);
+  else drawTurnMarker(ctx, tank, time);
 }
 
 function drawBarrel(ctx, tank) {
@@ -89,11 +91,11 @@ function drawBody(ctx, tank) {
   ctx.restore();
 }
 
-/** Пунктир от ствола: показывает направление, длина зависит от силы. */
-function drawAimGuide(ctx, tank) {
+/** Пунктир от ствола: показывает направление; во время набора силы растёт вместе с ней. */
+function drawAimGuide(ctx, tank, charging) {
   const tip = tank.barrelTip;
   const a = degToRad(tank.angle);
-  const length = 14 + tank.power * 0.55;
+  const length = charging ? 14 + tank.power * 0.55 : 40;
 
   ctx.save();
   ctx.setLineDash([4, 6]);
@@ -103,6 +105,51 @@ function drawAimGuide(ctx, tank) {
   ctx.moveTo(tip.x, tip.y);
   ctx.lineTo(tip.x + Math.cos(a) * length, tip.y - Math.sin(a) * length);
   ctx.stroke();
+  ctx.restore();
+}
+
+/** Шкала силы над танком, пока игрок держит кнопку. */
+function drawChargeBar(ctx, tank) {
+  const width = 54;
+  const height = 10;
+  const x = tank.x - width / 2;
+  const y = tank.y - TANK.height - 52;
+  const share = tank.power / CHARGE.maxPower;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, 5);
+  ctx.fillStyle = '#fff6dc';
+  ctx.fill();
+
+  // Цвет заливки: от жёлтого к красному по мере роста силы.
+  ctx.beginPath();
+  ctx.roundRect(x, y, Math.max(4, width * share), height, 5);
+  ctx.fillStyle = `hsl(${50 - share * 50}, 100%, 55%)`;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, 5);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = OUTLINE_COLOR;
+  ctx.stroke();
+
+  // Метка силы прошлого выстрела.
+  if (tank.lastPower !== null) {
+    const mx = x + (width * tank.lastPower) / CHARGE.maxPower;
+    ctx.beginPath();
+    ctx.moveTo(mx, y - 3);
+    ctx.lineTo(mx, y + height + 3);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  ctx.font = '900 13px ui-rounded, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3;
+  ctx.strokeText(Math.round(tank.power), tank.x, y - 5);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(Math.round(tank.power), tank.x, y - 5);
   ctx.restore();
 }
 

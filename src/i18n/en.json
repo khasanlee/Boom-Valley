@@ -10,7 +10,6 @@
   "hud.weapon": "Weapon",
   "hud.wind": "Wind",
   "hud.windCalm": "calm",
-  "hud.fire": "Fire!",
   "hud.newMap": "New map",
-  "hud.controls": "← → angle · ↑ ↓ power · Shift — fine tune · Space — fire"
+  "hud.controls": "Mouse — aim · Hold Space or left mouse button — charge power · Release — fire"
 }

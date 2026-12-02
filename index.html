@@ -30,18 +30,20 @@
           </div>
         </div>
 
-        <label class="hud-block hud-slider">
+        <div class="hud-block hud-info">
           <span class="hud-label" data-i18n="hud.angle"></span>
-          <!-- Ползунок «развёрнут»: влево = ствол влево -->
-          <input class="slider slider-reversed" type="range" min="0" max="180" step="1" data-hud="angle" />
-          <output class="hud-value" data-hud="angle-value"></output>
-        </label>
+          <span class="hud-value" data-hud="angle-value"></span>
+        </div>
 
-        <label class="hud-block hud-slider">
+        <!-- Шкала силы: заполняется, пока зажат Пробел или левая кнопка мыши -->
+        <div class="hud-block hud-power" data-hud="power-block">
           <span class="hud-label" data-i18n="hud.power"></span>
-          <input class="slider" type="range" min="0" max="100" step="1" data-hud="power" />
-          <output class="hud-value" data-hud="power-value"></output>
-        </label>
+          <div class="power-meter">
+            <div class="power-fill" data-hud="power-fill"></div>
+            <div class="power-last" data-hud="power-last"></div>
+          </div>
+          <span class="hud-value" data-hud="power-value"></span>
+        </div>
 
         <div class="hud-block hud-info">
           <span class="hud-label" data-i18n="hud.weapon"></span>
@@ -55,8 +57,6 @@
             <span data-hud="wind-value"></span>
           </span>
         </div>
-
-        <button class="btn btn-fire" data-hud="fire" data-i18n="hud.fire"></button>
       </section>
 
       <p class="controls-hint" data-i18n="hud.controls"></p>

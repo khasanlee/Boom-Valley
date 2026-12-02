@@ -1,4 +1,4 @@
-// Панель управления под игровым полем: игрок, угол, сила, оружие, ветер, кнопка «Огонь».
+// Панель под игровым полем: игрок, угол, шкала силы, оружие, ветер.
 // Каждый кадр сверяет значения с игрой и меняет DOM только там, где что-то изменилось.
 
 import { getLanguage, onLanguageChange, setLanguage, t } from '../i18n/i18n.js';
@@ -18,26 +18,19 @@ export class Hud {
       playerName: find('player-name'),
       turn: find('turn'),
       mapName: find('map-name'),
-      angle: find('angle'),
       angleValue: find('angle-value'),
-      power: find('power'),
+      powerBlock: find('power-block'),
+      powerFill: find('power-fill'),
+      powerLast: find('power-last'),
       powerValue: find('power-value'),
       weapon: find('weapon'),
       windArrow: find('wind-arrow'),
       windValue: find('wind-value'),
-      fire: find('fire'),
       newMap: find('new-map'),
       language: find('language'),
     };
 
-    this.el.angle.addEventListener('input', () => getGame().setAngle(Number(this.el.angle.value)));
-    this.el.power.addEventListener('input', () => getGame().setPower(Number(this.el.power.value)));
-
-    // После клика убираем фокус с кнопки, чтобы Пробел не «нажал» её второй раз.
-    this.el.fire.addEventListener('click', () => {
-      getGame().fire();
-      this.el.fire.blur();
-    });
+    // После клика убираем фокус с кнопки, чтобы Пробел (выстрел) не «нажал» её второй раз.
     this.el.newMap.addEventListener('click', () => {
       onNewMap();
       this.el.newMap.blur();
@@ -80,12 +73,21 @@ export class Hud {
       el.mapName.textContent = t(game.map.nameKey);
     });
     this.sync('angle', Math.round(tank.angle), (angle) => {
-      el.angle.value = angle;
       el.angleValue.textContent = `${angle}°`;
     });
-    this.sync('power', Math.round(tank.power), (power) => {
-      el.power.value = power;
-      el.powerValue.textContent = power;
+
+    // Пока сила не набирается, шкала показывает силу прошлого выстрела этого игрока.
+    const shownPower = game.charging ? tank.power : (tank.lastPower ?? 0);
+    this.sync('power', Math.round(shownPower), (power) => {
+      el.powerFill.style.width = `${power}%`;
+      el.powerValue.textContent = power || '—';
+    });
+    this.sync('lastPower', tank.lastPower, (last) => {
+      el.powerLast.hidden = last === null;
+      if (last !== null) el.powerLast.style.left = `${last}%`;
+    });
+    this.sync('charging', game.charging, (charging) => {
+      el.powerBlock.classList.toggle('is-charging', charging);
     });
     this.sync('weapon', game.weapon.nameKey, (key) => {
       el.weapon.textContent = t(key);
@@ -95,9 +97,7 @@ export class Hud {
       el.windValue.textContent = wind === 0 ? t('hud.windCalm') : Math.abs(wind);
     });
     this.sync('aiming', game.isAiming, (aiming) => {
-      el.angle.disabled = !aiming;
-      el.power.disabled = !aiming;
-      el.fire.disabled = !aiming;
+      document.body.classList.toggle('is-aiming', aiming);
     });
     this.sync('language', getLanguage(), (language) => {
       el.language.textContent = language === 'ru' ? 'EN' : 'RU';

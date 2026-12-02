@@ -38,7 +38,8 @@ export class Renderer {
     ctx.drawImage(game.terrain.canvas, 0, 0);
 
     for (const tank of game.tanks) {
-      drawTank(ctx, tank, { active: tank === game.currentTank && game.isAiming, time: this.time });
+      const active = tank === game.currentTank && game.isAiming;
+      drawTank(ctx, tank, { active, charging: active && game.charging, time: this.time });
     }
     for (const projectile of game.projectiles) drawProjectile(ctx, projectile);
     for (const explosion of game.explosions) drawExplosion(ctx, explosion);

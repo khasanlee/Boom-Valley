@@ -23,6 +23,7 @@ export class Tank {
 
     this.angle = angle;
     this.power = power;
+    this.lastPower = null; // сила прошлого выстрела — метка на шкале, чтобы было от чего отталкиваться
   }
 
   /** Центр башни — отсюда растёт ствол. Учитывает наклон корпуса. */
@@ -54,6 +55,16 @@ export class Tank {
 
   setAngle(value) {
     this.angle = clamp(value, TANK.minAngle, TANK.maxAngle);
+  }
+
+  /** Навести ствол на точку (курсор мыши). Ниже горизонта ствол не опускается. */
+  aimAt(x, y) {
+    const pivot = this.pivot;
+    const dx = x - pivot.x;
+    const dy = pivot.y - y; // в canvas y растёт вниз, поэтому разворачиваем
+    let degrees = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (degrees < 0) degrees = dx >= 0 ? TANK.minAngle : TANK.maxAngle;
+    this.setAngle(degrees);
   }
 
   setPower(value) {

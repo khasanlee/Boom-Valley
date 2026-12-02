@@ -2,9 +2,10 @@
 
 import './styles/main.css';
 
-import { PHYSICS } from './config.js';
+import { PHYSICS, WORLD } from './config.js';
 import { startGameLoop } from './core/gameLoop.js';
 import { Input } from './core/input.js';
+import { Pointer } from './core/pointer.js';
 import { createRandom } from './core/random.js';
 import { Game } from './game/game.js';
 import { applyTranslations } from './i18n/i18n.js';
@@ -14,12 +15,13 @@ import { Hud } from './ui/hud.js';
 
 const canvas = document.getElementById('game-canvas');
 const input = new Input();
+const pointer = new Pointer(canvas, WORLD);
 const renderer = new Renderer(canvas);
 
 let game = createGame();
 
 function createGame() {
-  return new Game({ map: getMap('greenHills'), input, rng: createRandom() });
+  return new Game({ map: getMap('greenHills'), input, pointer, rng: createRandom() });
 }
 
 const hud = new Hud(document, {

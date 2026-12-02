@@ -154,10 +154,6 @@ body {
   text-align: right;
 }
 
-.hud-slider {
-  flex: 1;
-}
-
 .hud-info {
   flex-direction: column;
   justify-content: center;
@@ -173,55 +169,50 @@ body {
   color: #1f6db8;
 }
 
-/* ─── Ползунки ─── */
+/* ─── Шкала силы ─── */
 
-.slider {
+.hud-power {
   flex: 1;
-  min-width: 80px;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
 }
 
-.slider-reversed {
-  direction: rtl;
-}
-
-.slider:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.slider::-webkit-slider-runnable-track {
-  height: 10px;
+.power-meter {
+  position: relative;
+  flex: 1;
+  height: 18px;
   background: #fff;
-  border: 2px solid var(--outline);
-  border-radius: 6px;
-}
-
-.slider::-moz-range-track {
-  height: 10px;
-  background: #fff;
-  border: 2px solid var(--outline);
-  border-radius: 6px;
-}
-
-.slider::-webkit-slider-thumb {
-  appearance: none;
-  width: 22px;
-  height: 22px;
-  margin-top: -8px;
-  border-radius: 50%;
-  background: var(--player-color);
   border: 3px solid var(--outline);
+  border-radius: 9px;
+  overflow: hidden;
 }
 
-.slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--player-color);
-  border: 3px solid var(--outline);
+.power-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #ffe066, #ff7b00 60%, #ff3b30);
+  opacity: 0.45; /* прошлый выстрел — бледно */
+}
+
+.hud-power.is-charging .power-fill {
+  opacity: 1;
+}
+
+/* Метка силы прошлого выстрела */
+.power-last {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--outline);
+}
+
+.power-last[hidden] {
+  display: none;
+}
+
+/* Пока игрок целится — курсор-прицел над полем */
+body.is-aiming #game-canvas {
+  cursor: crosshair;
 }
 
 /* ─── Кнопки ─── */
@@ -251,16 +242,6 @@ body {
 .btn-small {
   padding: 6px 12px;
   font-size: 14px;
-}
-
-.btn-fire {
-  min-width: 130px;
-  padding: 0 20px;
-  font-size: 22px;
-  color: #fff;
-  background: linear-gradient(var(--accent-light), var(--accent));
-  -webkit-text-stroke: 1.5px var(--outline);
-  paint-order: stroke fill;
 }
 
 .controls-hint {
