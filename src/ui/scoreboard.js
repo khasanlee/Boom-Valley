@@ -29,7 +29,7 @@ export class Scoreboard {
     this.cache.reset();
     this.cards = game.tanks.map((tank) => {
       const card = document.createElement('div');
-      card.className = `score-card score-card-${tank.id === 0 ? 'left' : 'right'}`;
+      card.className = `wood wood-sm score-card score-card-${tank.id === 0 ? 'left' : 'right'}`;
       card.style.setProperty('--card-color', tank.color);
       card.innerHTML = `
         <div class="score-head">

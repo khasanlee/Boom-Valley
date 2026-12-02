@@ -28,69 +28,48 @@
         </div>
 
         <!-- Режим партии (временно здесь; на этапе 7 переедет в меню) -->
-        <nav class="nav">
+        <nav class="nav wood wood-sm">
           <button class="nav-link" data-mode="score" data-i18n="mode.score"></button>
           <button class="nav-link" data-mode="hp" data-i18n="mode.hp"></button>
         </nav>
 
         <div class="topbar-actions">
-          <button class="btn btn-ghost" data-topbar="language"></button>
-          <button class="btn btn-pill btn-arrow" data-topbar="new-map" data-i18n="hud.newMap"></button>
+          <button class="wood-btn" data-topbar="language"></button>
+          <button class="wood-btn" data-topbar="new-map" data-i18n="hud.newMap"></button>
         </div>
       </header>
 
-      <div class="game-frame">
-        <canvas id="game-canvas"></canvas>
-        <!-- Табло игроков (заполняется из ui/scoreboard.js) -->
-        <div class="scoreboard" id="scoreboard"></div>
-        <!-- Экран итогов (заполняется из ui/gameOverScreen.js) -->
-        <div class="overlay" id="game-over" hidden></div>
+      <div class="stage">
+        <!-- Игровое поле в деревянной рамке -->
+        <div class="wood game-wrap">
+          <div class="game-frame">
+            <canvas id="game-canvas"></canvas>
+            <!-- Табло игроков (заполняется из ui/scoreboard.js) -->
+            <div class="scoreboard" id="scoreboard"></div>
+            <!-- Экран итогов (заполняется из ui/gameOverScreen.js) -->
+            <div class="overlay" id="game-over" hidden></div>
+          </div>
+        </div>
+
+        <!-- Панель справа: движение, оружие, ветер (заполняется из ui/hud.js) -->
+        <aside class="sidebar">
+          <div class="wood wood-sm panel">
+            <span class="panel-label" data-i18n="hud.moves"></span>
+            <span class="panel-value moves" data-hud="moves"></span>
+          </div>
+          <div class="wood wood-sm panel">
+            <span class="panel-label" data-i18n="hud.weapon"></span>
+            <span class="panel-value" data-hud="weapon"></span>
+          </div>
+          <div class="wood wood-sm panel">
+            <span class="panel-label" data-i18n="hud.wind"></span>
+            <span class="panel-value">
+              <span class="wind-arrow" data-hud="wind-arrow"></span>
+              <span data-hud="wind-value"></span>
+            </span>
+          </div>
+        </aside>
       </div>
-
-      <section class="hud">
-        <div class="hud-block hud-player">
-          <span class="player-dot"></span>
-          <div>
-            <div class="player-name" data-hud="player-name"></div>
-            <div class="hud-sub" data-hud="turn"></div>
-          </div>
-        </div>
-
-        <div class="hud-block hud-info">
-          <span class="hud-label" data-i18n="hud.angle"></span>
-          <span class="hud-value" data-hud="angle-value"></span>
-        </div>
-
-        <!-- Шкала силы: заполняется, пока зажат Пробел или левая кнопка мыши -->
-        <div class="hud-block hud-power" data-hud="power-block">
-          <span class="hud-label" data-i18n="hud.power"></span>
-          <div class="power-meter">
-            <div class="power-fill" data-hud="power-fill"></div>
-            <div class="power-last" data-hud="power-last"></div>
-          </div>
-          <span class="hud-value" data-hud="power-value"></span>
-        </div>
-
-        <div class="hud-block hud-info">
-          <span class="hud-label" data-i18n="hud.moves"></span>
-          <span class="hud-value moves" data-hud="moves"></span>
-        </div>
-
-        <div class="hud-block hud-info">
-          <span class="hud-label" data-i18n="hud.weapon"></span>
-          <span class="hud-value" data-hud="weapon"></span>
-        </div>
-
-        <div class="hud-block hud-info">
-          <span class="hud-label" data-i18n="hud.wind"></span>
-          <span class="hud-value">
-            <span class="wind-arrow" data-hud="wind-arrow"></span>
-            <span data-hud="wind-value"></span>
-          </span>
-        </div>
-      </section>
-
-      <p class="controls-hint" data-i18n="hud.controls"></p>
     </main>
 
     <script type="module" src="/src/main.js"></script>

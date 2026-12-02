@@ -1,8 +1,8 @@
 // Точка входа: собирает игру из модулей и запускает игровой цикл.
 
-import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/400.css'; // запасной шрифт, пока нет Hork Beans
 import '@fontsource/jetbrains-mono/700.css';
-import '@fontsource/jetbrains-mono/800.css';
+import './styles/fonts.css';
 import './styles/main.css';
 
 import { PHYSICS, WORLD } from './config.js';
@@ -18,7 +18,10 @@ import { Renderer } from './render/renderer.js';
 import { GameOverScreen } from './ui/gameOverScreen.js';
 import { Hud } from './ui/hud.js';
 import { Scoreboard } from './ui/scoreboard.js';
+import { installWoodArt } from './ui/art/woodArt.js';
 import { Topbar } from './ui/topbar.js';
+
+installWoodArt(); // деревянные таблички для кнопок и панелей
 
 const canvas = document.getElementById('game-canvas');
 const input = new Input();

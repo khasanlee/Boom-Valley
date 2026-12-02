@@ -1,0 +1,16 @@
+/* Шрифт игры — Hork Beans (Maulana Creative).
+   Файл шрифта в репозиторий не входит: шрифт платный, его лицензия не разрешает выкладывать файл.
+   Как подключить — см. public/fonts/README.md. Пока файла нет, используется запасной шрифт. */
+
+@font-face {
+  font-family: 'Hork Beans';
+  src:
+    local('Hork Beans'),
+    local('HorkBeans-Regular'),
+    local('MC Hork Beans'),
+    url('/fonts/HorkBeans.woff2') format('woff2'),
+    url('/fonts/HorkBeans.woff') format('woff'),
+    url('/fonts/HorkBeans.otf') format('opentype'),
+    url('/fonts/HorkBeans.ttf') format('truetype');
+  font-display: swap;
+}

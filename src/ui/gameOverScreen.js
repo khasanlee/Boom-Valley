@@ -55,13 +55,13 @@ export class GameOverScreen {
       .join('');
 
     this.overlay.innerHTML = `
-      <div class="result-card" ${winner ? `style="--card-color:${winner.color}"` : ''}>
+      <div class="wood result-card" ${winner ? `style="--card-color:${winner.color}"` : ''}>
         <h2 class="result-title">${title}</h2>
         <table class="result-table">
           <thead><tr><th></th>${head}</tr></thead>
           <tbody>${body}</tbody>
         </table>
-        <button class="btn btn-pill btn-arrow btn-big" data-action="again">${t('result.again')}</button>
+        <button class="wood-btn wood-btn-big" data-action="again">${t('result.again')}</button>
       </div>
     `;
     const again = this.overlay.querySelector('[data-action="again"]');
