@@ -1,0 +1,272 @@
+/* Boom Valley — яркий мультяшный стиль: толстые контуры, «плотные» тени, сочные цвета. */
+
+:root {
+  --outline: #1b1b2f;
+  --panel: #fff6dc;
+  --panel-dark: #f3dfae;
+  --accent: #ff7b00;
+  --accent-light: #ffb703;
+  --text: #1b1b2f;
+  --player-color: #ff5a4e;
+
+  /* Ширина поля: влезает и по ширине, и по высоте окна (оставляем место под панель). */
+  --frame-width: min(96vw, calc((100vh - 200px) * 16 / 9));
+
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: radial-gradient(circle at 50% 0%, #34508c 0%, #1e2a4a 70%);
+  min-height: 100vh;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.topbar,
+.game-frame,
+.hud,
+.controls-hint {
+  width: var(--frame-width);
+  min-width: 720px;
+}
+
+/* ─── Верхняя строка ─── */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.logo {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #ffe066;
+  -webkit-text-stroke: 2px var(--outline);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 var(--outline);
+}
+
+.logo span {
+  color: #ff7b00;
+}
+
+.map-name {
+  color: #cfe3ff;
+  font-weight: 700;
+}
+
+.topbar-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+/* ─── Игровое поле ─── */
+
+.game-frame {
+  aspect-ratio: 16 / 9;
+  border: 4px solid var(--outline);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 6px 0 var(--outline);
+  background: var(--outline);
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ─── Панель управления ─── */
+
+.hud {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px;
+  background: var(--panel);
+  border: 4px solid var(--outline);
+  border-radius: 18px;
+  box-shadow: 0 6px 0 var(--outline);
+}
+
+.hud-block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--panel-dark);
+  border: 3px solid var(--outline);
+  border-radius: 12px;
+}
+
+.hud-player {
+  min-width: 150px;
+}
+
+.player-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid var(--outline);
+  background: var(--player-color);
+  flex-shrink: 0;
+}
+
+.player-name {
+  font-weight: 900;
+  font-size: 17px;
+}
+
+.hud-sub,
+.hud-label {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.hud-value {
+  font-weight: 900;
+  font-size: 17px;
+  min-width: 2.6em;
+  text-align: right;
+}
+
+.hud-slider {
+  flex: 1;
+}
+
+.hud-info {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  min-width: 96px;
+}
+
+.hud-info .hud-value {
+  text-align: center;
+}
+
+.wind-arrow {
+  color: #1f6db8;
+}
+
+/* ─── Ползунки ─── */
+
+.slider {
+  flex: 1;
+  min-width: 80px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider-reversed {
+  direction: rtl;
+}
+
+.slider:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 10px;
+  background: #fff;
+  border: 2px solid var(--outline);
+  border-radius: 6px;
+}
+
+.slider::-moz-range-track {
+  height: 10px;
+  background: #fff;
+  border: 2px solid var(--outline);
+  border-radius: 6px;
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--player-color);
+  border: 3px solid var(--outline);
+}
+
+.slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--player-color);
+  border: 3px solid var(--outline);
+}
+
+/* ─── Кнопки ─── */
+
+.btn {
+  font: inherit;
+  font-weight: 900;
+  color: var(--text);
+  background: var(--panel);
+  border: 3px solid var(--outline);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--outline);
+  cursor: pointer;
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--outline);
+}
+
+.btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.btn-small {
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+.btn-fire {
+  min-width: 130px;
+  padding: 0 20px;
+  font-size: 22px;
+  color: #fff;
+  background: linear-gradient(var(--accent-light), var(--accent));
+  -webkit-text-stroke: 1.5px var(--outline);
+  paint-order: stroke fill;
+}
+
+.controls-hint {
+  margin: 0;
+  text-align: center;
+  color: #cfe3ff;
+  font-size: 14px;
+  font-weight: 700;
+}

@@ -1,0 +1,58 @@
+// Генерация рельефа: для каждого столбца x вычисляем высоту поверхности y.
+
+import { clamp, lerp, smoothstep } from '../core/math.js';
+
+/**
+ * @param {number} width ширина мира
+ * @param {number} height высота мира
+ * @param {object} terrain параметры рельефа из файла карты
+ * @param {number[]} spawn позиции танков (доли ширины) — под ними делаем ровные площадки
+ * @param {object} rng генератор случайных чисел
+ * @returns {Float32Array} высота поверхности для каждого x
+ */
+export function generateHeights(width, height, terrain, spawn, rng) {
+  // Немного случайности в каждой волне — карта каждый раз разная.
+  const layers = terrain.layers.map((layer) => ({
+    frequency: layer.frequency * rng.range(0.85, 1.15),
+    amplitude: layer.amplitude * height * rng.range(0.8, 1.2),
+    phase: rng.range(0, Math.PI * 2),
+  }));
+
+  const heights = new Float32Array(width);
+  for (let x = 0; x < width; x++) {
+    let y = terrain.baseLevel * height;
+    for (const layer of layers) {
+      y += Math.sin((x / width) * Math.PI * 2 * layer.frequency + layer.phase) * layer.amplitude;
+    }
+    heights[x] = y;
+  }
+
+  for (const share of spawn) {
+    flattenAround(heights, Math.round(share * width), terrain.spawnFlatRadius);
+  }
+
+  const minY = terrain.minTop * height;
+  const maxY = height - 40;
+  for (let x = 0; x < width; x++) heights[x] = clamp(heights[x], minY, maxY);
+
+  return heights;
+}
+
+/** Выравнивает рельеф вокруг точки cx, плавно переходя в окружающие холмы. */
+function flattenAround(heights, cx, radius) {
+  let sum = 0;
+  let count = 0;
+  for (let x = cx - radius; x <= cx + radius; x++) {
+    if (x < 0 || x >= heights.length) continue;
+    sum += heights[x];
+    count++;
+  }
+  const target = sum / count;
+
+  for (let x = cx - radius * 2; x <= cx + radius * 2; x++) {
+    if (x < 0 || x >= heights.length) continue;
+    const distance = Math.abs(x - cx);
+    const weight = distance <= radius ? 1 : 1 - (distance - radius) / radius;
+    heights[x] = lerp(heights[x], target, smoothstep(weight));
+  }
+}

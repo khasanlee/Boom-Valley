@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boom Valley</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <h1 class="logo">Boom <span>Valley</span></h1>
+        <span class="map-name" data-hud="map-name"></span>
+        <div class="topbar-actions">
+          <button class="btn btn-small" data-hud="new-map" data-i18n="hud.newMap"></button>
+          <button class="btn btn-small" data-hud="language"></button>
+        </div>
+      </header>
+
+      <div class="game-frame">
+        <canvas id="game-canvas"></canvas>
+      </div>
+
+      <section class="hud">
+        <div class="hud-block hud-player">
+          <span class="player-dot" data-hud="player-dot"></span>
+          <div>
+            <div class="player-name" data-hud="player-name"></div>
+            <div class="hud-sub" data-hud="turn"></div>
+          </div>
+        </div>
+
+        <label class="hud-block hud-slider">
+          <span class="hud-label" data-i18n="hud.angle"></span>
+          <!-- Ползунок «развёрнут»: влево = ствол влево -->
+          <input class="slider slider-reversed" type="range" min="0" max="180" step="1" data-hud="angle" />
+          <output class="hud-value" data-hud="angle-value"></output>
+        </label>
+
+        <label class="hud-block hud-slider">
+          <span class="hud-label" data-i18n="hud.power"></span>
+          <input class="slider" type="range" min="0" max="100" step="1" data-hud="power" />
+          <output class="hud-value" data-hud="power-value"></output>
+        </label>
+
+        <div class="hud-block hud-info">
+          <span class="hud-label" data-i18n="hud.weapon"></span>
+          <span class="hud-value" data-hud="weapon"></span>
+        </div>
+
+        <div class="hud-block hud-info">
+          <span class="hud-label" data-i18n="hud.wind"></span>
+          <span class="hud-value">
+            <span class="wind-arrow" data-hud="wind-arrow"></span>
+            <span data-hud="wind-value"></span>
+          </span>
+        </div>
+
+        <button class="btn btn-fire" data-hud="fire" data-i18n="hud.fire"></button>
+      </section>
+
+      <p class="controls-hint" data-i18n="hud.controls"></p>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

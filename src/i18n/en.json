@@ -1,0 +1,16 @@
+{
+  "app.title": "Boom Valley",
+  "player.p1": "Player 1",
+  "player.p2": "Player 2",
+  "map.greenHills": "Green Hills",
+  "weapon.shell": "Shell",
+  "hud.turn": "Turn",
+  "hud.angle": "Angle",
+  "hud.power": "Power",
+  "hud.weapon": "Weapon",
+  "hud.wind": "Wind",
+  "hud.windCalm": "calm",
+  "hud.fire": "Fire!",
+  "hud.newMap": "New map",
+  "hud.controls": "← → angle · ↑ ↓ power · Shift — fine tune · Space — fire"
+}

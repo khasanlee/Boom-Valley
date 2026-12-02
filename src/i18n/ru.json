@@ -1,0 +1,16 @@
+{
+  "app.title": "Boom Valley",
+  "player.p1": "Игрок 1",
+  "player.p2": "Игрок 2",
+  "map.greenHills": "Зелёные холмы",
+  "weapon.shell": "Снаряд",
+  "hud.turn": "Ход",
+  "hud.angle": "Угол",
+  "hud.power": "Сила",
+  "hud.weapon": "Оружие",
+  "hud.wind": "Ветер",
+  "hud.windCalm": "штиль",
+  "hud.fire": "Огонь!",
+  "hud.newMap": "Новая карта",
+  "hud.controls": "← → угол · ↑ ↓ сила · Shift — точнее · Пробел — огонь"
+}
