@@ -3,7 +3,7 @@
 
 import { CHARGE, OUTLINE_COLOR } from '../config.js';
 import { degToRad } from '../core/math.js';
-import { pixelCircle, pixelLine, pixelRect, toPx } from './pixel.js';
+import { pixelCircle, pixelLine, pixelRect, pixelRing, toPx } from './pixel.js';
 import { drawPixelText } from './pixelFont.js';
 import { TANK_SPRITE_HEIGHT, TANK_SPRITE_WIDTH, getTankSprite } from './sprites/tankSprite.js';
 
@@ -22,6 +22,7 @@ export function drawTank(ctx, tank, { active, charging, aimGuide = true, ink = O
   const colors = tank.destroyed ? WRECK_COLORS : tank;
   drawBarrel(ctx, tank, colors);
   drawBody(ctx, tank, colors);
+  if (tank.shield && !tank.destroyed) drawShield(ctx, tank, time);
 
   if (tank.destroyed) {
     drawSmoke(ctx, tank, time);
@@ -50,6 +51,25 @@ function drawBody(ctx, tank, colors) {
   ctx.translate(toPx(tank.x), toPx(tank.y));
   if (tilt !== 0) ctx.rotate(tilt);
   ctx.drawImage(sprite, -Math.floor(TANK_SPRITE_WIDTH / 2), -TANK_SPRITE_HEIGHT);
+  ctx.restore();
+}
+
+/** Щит: полупрозрачный купол вокруг танка, по нему бежит блик. */
+function drawShield(ctx, tank, time) {
+  const x = toPx(tank.x);
+  const y = toPx(tank.center.y);
+  const r = TANK_SPRITE_WIDTH / 2 + 3;
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  pixelCircle(ctx, x, y, r, '#7fd3e0');
+  ctx.globalAlpha = 0.75 + Math.sin(time * 4) * 0.2;
+  pixelRing(ctx, x, y, r, '#7fd3e0');
+  // Блик: две светлые точки кружат по краю купола.
+  ctx.globalAlpha = 1;
+  for (const shift of [0, Math.PI]) {
+    const a = time * 1.5 + shift;
+    pixelRect(ctx, Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1, '#f8f8f1');
+  }
   ctx.restore();
 }
 

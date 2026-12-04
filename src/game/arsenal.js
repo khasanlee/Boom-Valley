@@ -1,7 +1,9 @@
-// Наборы оружия. Видов оружия ровно на двоих (2 × 12 = 24), и в каждой партии каждое
-// встречается один раз — поэтому каждый ход стреляешь чем-то новым.
-//   Драфт: все 24 карточки лежат в общем пуле, игроки разбирают их по очереди.
-//   Случайно: 24 вида делятся пополам, по категориям поровну.
+// Наборы оружия. В каждой партии каждое оружие встречается один раз — поэтому каждый ход
+// стреляешь чем-то новым. У каждого игрока по 12.
+//   «На очки» — 24 вида, ровно на двоих. В «Выживании» добавляется Ремонт — 25 видов:
+//   в драфте последняя карточка остаётся в пуле, при случайной раздаче одно оружие откладывается.
+//   Драфт: все карточки лежат в общем пуле, игроки разбирают их по очереди.
+//   Случайно: оружие делится пополам, по категориям поровну.
 
 import { RULES } from '../config.js';
 import { CATEGORY, CATEGORY_ORDER } from '../weapons/defineWeapon.js';
@@ -9,9 +11,14 @@ import { WEAPON_LIST, sortWeapons } from '../weapons/index.js';
 
 const isPower = (weapon) => weapon.category === CATEGORY.POWER;
 
-/** Пул карточек для драфта: всё оружие, каждое по одному разу. */
-export function createDraftPool() {
-  return sortWeapons(WEAPON_LIST);
+/** Оружие, которое есть в этом режиме победы (Ремонт — только в «Выживании»). */
+export function weaponsForMode(mode) {
+  return WEAPON_LIST.filter((weapon) => !weapon.modes || weapon.modes.includes(mode));
+}
+
+/** Пул карточек для драфта: всё оружие режима, каждое по одному разу. */
+export function createDraftPool(mode) {
+  return sortWeapons(weaponsForMode(mode));
 }
 
 /** Перемешать список (Фишер — Йетс), не меняя исходный. */
@@ -30,10 +37,17 @@ function shuffle(rng, list) {
  * этой категории, затем случайно). Так у обоих по 12 и категории поделены почти поровну.
  * @returns {Array<Array<object>>} набор для каждого игрока
  */
-export function dealRandomArsenals(rng, players = 2) {
+export function dealRandomArsenals(rng, players, mode) {
+  // Если оружия больше, чем помещается в наборы, лишнее откладываем.
+  // Базовые снаряды и мощное — никогда: мощного у игроков должно быть поровну.
+  let pool = weaponsForMode(mode);
+  while (pool.length > players * RULES.weaponsPerPlayer) {
+    const spare = rng.pick(pool.filter((w) => w.category !== CATEGORY.BASIC && !isPower(w)));
+    pool = pool.filter((w) => w !== spare);
+  }
   const hands = Array.from({ length: players }, () => []);
   for (const category of CATEGORY_ORDER) {
-    const weapons = shuffle(rng, WEAPON_LIST.filter((w) => w.category === category));
+    const weapons = shuffle(rng, pool.filter((w) => w.category === category));
     const ofCategory = hands.map(() => 0);
     for (const weapon of weapons) {
       const order = shuffle(rng, hands.map((_, i) => i)).sort(

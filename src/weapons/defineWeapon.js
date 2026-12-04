@@ -37,6 +37,7 @@ export function defineWeapon(def) {
     windScale: 1, // доля ветра (0 — ветер не действует)
     instant: false, // true — срабатывает сразу по нажатию, без набора силы
     targeting: 'aim', // 'aim' — ствол и сила; 'point' — клик по точке на карте
+    modes: null, // в каких режимах победы есть это оружие (null — во всех)
     impact: defaultImpact,
     ...def,
   };

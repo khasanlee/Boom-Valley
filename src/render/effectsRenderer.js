@@ -175,6 +175,7 @@ export function drawExplosion(ctx, explosion) {
   else if (explosion.style === 'dust') drawDust(ctx, x, y, radius, t);
   else if (explosion.style === 'teleport') drawTeleport(ctx, x, y, radius, t);
   else if (explosion.style === 'wave') drawWave(ctx, x, y, radius, t);
+  else if (explosion.style === 'shield') drawShieldBreak(ctx, x, y, radius, t);
 
   ctx.save();
   for (const p of explosion.particles) {
@@ -183,6 +184,15 @@ export function drawExplosion(ctx, explosion) {
     const size = p.size > 3.5 ? 2 : 1;
     pixelRect(ctx, toPx(p.x), toPx(p.y), size, size, p.color);
   }
+  ctx.restore();
+}
+
+/** Лопнувший щит: голубое кольцо расходится и тает. */
+function drawShieldBreak(ctx, x, y, radius, t) {
+  ctx.save();
+  ctx.globalAlpha = 1 - t;
+  pixelRing(ctx, x, y, radius * (0.7 + t * 0.6), '#7fd3e0');
+  pixelRing(ctx, x, y, radius * (0.7 + t * 0.6) - 1, '#f8f8f1');
   ctx.restore();
 }
 

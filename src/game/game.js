@@ -38,6 +38,7 @@ export const GAME_STATE = {
 const DESTROY_EXPLOSION_RADIUS = 46;
 const DAMAGE_COLOR = '#f6d06b';
 const SELF_DAMAGE_COLOR = '#f8f8f1';
+const SHIELD_COLOR = '#7fd3e0';
 
 export class Game {
   constructor({ map, mode = WIN_MODE.SCORE, weaponMode = WEAPON_MODE.DRAFT, input, pointer, rng }) {
@@ -91,11 +92,11 @@ export class Game {
     this.shake = 0; // сила тряски экрана, px
 
     if (weaponMode === WEAPON_MODE.DRAFT) {
-      this.draft = new Draft({ tanks: this.tanks, rng });
+      this.draft = new Draft({ tanks: this.tanks, rng, mode });
       this.state = GAME_STATE.DRAFT;
     } else {
       this.draft = null;
-      const hands = dealRandomArsenals(rng, this.tanks.length);
+      const hands = dealRandomArsenals(rng, this.tanks.length, mode);
       this.tanks.forEach((tank, i) => tank.setArsenal(hands[i]));
       this.currentIndex = rng.int(0, this.tanks.length - 1);
       this.state = GAME_STATE.AIMING;
@@ -238,7 +239,7 @@ export class Game {
     for (const hazard of this.hazards) hazard.onExplosion?.(this, x, y, radius, attacker);
   }
 
-  /** Только картинка, без урона и воронки: style — 'blast', 'dust' или 'teleport'. */
+  /** Только картинка, без урона и воронки: style — см. entities/explosion.js. */
   spawnEffect(x, y, radius, style) {
     const { dirt, dirtDark, grass } = this.map.palette;
     this.explosions.push(new Explosion({ x, y, radius, style, dirtColors: [dirt, dirtDark, grass] }));
@@ -250,8 +251,16 @@ export class Game {
    * «На очки»: урон по сопернику — очки стрелявшему; урон по себе — очки сопернику.
    * «Выживание»: урон отнимает здоровье.
    */
-  applyDamage(target, amount, attacker, { fromMap = false } = {}) {
+  applyDamage(target, amount, attacker, { fromMap = false, fall = false } = {}) {
     if (target.destroyed) return;
+
+    // Щит поглощает урон целиком и лопается (кроме урона от падения).
+    if (target.shield && !fall) {
+      target.shield = false;
+      this.spawnEffect(target.x, target.center.y, 30, 'shield');
+      this.showText(target, '0', SHIELD_COLOR);
+      return;
+    }
 
     if (this.mode === WIN_MODE.HP) {
       amount = Math.min(amount, target.hp);
@@ -267,16 +276,14 @@ export class Game {
       if (this.shot?.shooter === attacker) this.shot.damage += amount;
     }
 
-    this.floatingTexts.push(
-      new FloatingText({
-        x: target.x,
-        y: target.y - TANK.height - 30,
-        text: `-${amount}`,
-        color: target === attacker ? SELF_DAMAGE_COLOR : DAMAGE_COLOR,
-      }),
-    );
+    this.showText(target, `-${amount}`, target === attacker ? SELF_DAMAGE_COLOR : DAMAGE_COLOR);
 
     if (this.mode === WIN_MODE.HP && target.hp <= 0) this.destroyTank(target);
+  }
+
+  /** Всплывающий текст над танком: урон, «0» от щита, «+25» от ремонта. */
+  showText(tank, text, color) {
+    this.floatingTexts.push(new FloatingText({ x: tank.x, y: tank.y - TANK.height - 30, text, color }));
   }
 
   // ─── Обновление (вызывается 120 раз в секунду) ───
@@ -506,7 +513,7 @@ export class Game {
   applyFallDamage(tank, height) {
     const damage = fallDamage(height);
     // Виноват тот, чей сейчас ход: это его взрыв вырыл яму.
-    if (damage > 0) this.applyDamage(tank, damage, this.shot?.shooter ?? this.currentTank);
+    if (damage > 0) this.applyDamage(tank, damage, this.shot?.shooter ?? this.currentTank, { fall: true });
   }
 
   destroyTank(tank) {

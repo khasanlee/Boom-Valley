@@ -1,11 +1,11 @@
 // Список всего оружия. Новое оружие = новый файл в этой папке + строка здесь + название в i18n.
-// Видов ровно 2 × RULES.weaponsPerPlayer: в каждой партии каждое оружие встречается один раз.
+// В каждой партии каждое оружие встречается один раз. «На очки» — 24 вида (ровно 2 × 12),
+// в «Выживании» добавляется Ремонт — 25 видов, одно остаётся лишним (см. game/arsenal.js).
 import { airstrike } from './airstrike.js';
 import { bouncer } from './bouncer.js';
 import { carpetBomb } from './carpetBomb.js';
 import { cluster } from './cluster.js';
 import { CATEGORY_ORDER } from './defineWeapon.js';
-import { digger } from './digger.js';
 import { fan3 } from './fan3.js';
 import { fan5 } from './fan5.js';
 import { fireworks } from './fireworks.js';
@@ -18,9 +18,11 @@ import { megaBomb } from './megaBomb.js';
 import { meteors } from './meteors.js';
 import { mole } from './mole.js';
 import { mound } from './mound.js';
+import { repair } from './repair.js';
 import { rocket } from './rocket.js';
 import { roller } from './roller.js';
 import { shell } from './shell.js';
+import { shield } from './shield.js';
 import { shockwave } from './shockwave.js';
 import { sinkhole } from './sinkhole.js';
 import { teleport } from './teleport.js';
@@ -43,7 +45,6 @@ export const WEAPON_LIST = [
   fireworks,
   shockwave,
   // земля
-  digger,
   mound,
   lava,
   wall,
@@ -56,6 +57,8 @@ export const WEAPON_LIST = [
   // умения
   teleport,
   jump,
+  shield,
+  repair,
 ];
 
 export const WEAPONS = Object.fromEntries(WEAPON_LIST.map((weapon) => [weapon.id, weapon]));

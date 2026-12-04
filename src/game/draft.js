@@ -1,5 +1,6 @@
 // Драфт: игроки по очереди берут оружие из общего пула карточек.
-// Кто выбирает первым, решает жребий. Мощного оружия — не больше одного у игрока.
+// Кто выбирает первым, решает жребий. Мощного оружия — не больше двух у игрока.
+// Если карточек больше, чем нужно (Ремонт в «Выживании»), последняя остаётся в пуле.
 
 import { RULES } from '../config.js';
 import { CATEGORY } from '../weapons/defineWeapon.js';
@@ -14,11 +15,11 @@ export const DRAFT_PHASE = {
 const COIN_TIME = 1.6; // сколько секунд крутится монетка
 
 export class Draft {
-  constructor({ tanks, rng }) {
+  constructor({ tanks, rng, mode }) {
     this.tanks = tanks;
     this.perPlayer = RULES.weaponsPerPlayer;
     // Карточка: { uid, weapon, takenBy } — takenBy = танк, который её взял.
-    this.pool = createDraftPool().map((weapon, uid) => ({ uid, weapon, takenBy: null }));
+    this.pool = createDraftPool(mode).map((weapon, uid) => ({ uid, weapon, takenBy: null }));
     this.picks = new Map(tanks.map((tank) => [tank, []]));
 
     this.firstPicker = rng.pick(tanks);

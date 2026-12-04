@@ -1,22 +1,28 @@
 // План хода бота: какое оружие взять, куда целиться и не отъехать ли сначала.
 // Результат — «что сделать», а как это показать на экране (крутить ствол, набирать силу) решает bot.js.
 
-import { MOVE, TANK } from '../../config.js';
+import { MOVE, RULES, TANK } from '../../config.js';
+import { CATEGORY } from '../../weapons/defineWeapon.js';
 import { WIN_MODE } from '../rules.js';
 import { planDrop, planShot } from './aimPlanner.js';
-import { isAttack, roleOf } from './weaponRoles.js';
+import { isAttack, isUselessNow, roleOf } from './weaponRoles.js';
 
 const OPEN_MISS = 16; // промах меньше этого — цель «открыта», можно бить хорошим оружием
 const VENT_MISS = 10; // по вулкану надо попасть почти точно
 const VENT_VALUE = 21; // вулкан наносит 3 × 7
 const EDGE_MARGIN = 50; // не подъезжать к краю карты ближе, px
+const REPAIR_BELOW = 60; // чиниться, когда HP меньше этого
+const SHIELD_CHANCE = 0.6; // как часто ставить щит, когда есть угроза
 
 /**
  * @returns {{weapon:object, angle?:number, power?:number, targetX?:number, drive?:number}}
  *   drive — сначала отъехать в эту сторону (-1 / 1), потом бот спросит план заново
  */
 export function planTurn(game, tank, level, rng, { mayDrive }) {
-  const weapons = [...new Set(tank.arsenal)];
+  const all = [...new Set(tank.arsenal)];
+  // Бесполезное сейчас (Ремонт при полном HP) откладываем, если есть что-то другое.
+  const useful = all.filter((w) => !isUselessNow(w, tank));
+  const weapons = level.weapons === 'random' || useful.length === 0 ? all : useful;
   const enemy = game.opponentOf(tank);
   const target = { x: enemy.center.x, y: enemy.center.y, tank: enemy };
 
@@ -32,11 +38,24 @@ function planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
   const probe = shooter ? planShot(game, tank, shooter, target, level) : null;
   const open = probe !== null && probe.miss < OPEN_MISS;
 
+  const skill = (use) => weapons.find((w) => roleOf(w).use === use);
+
+  // «Выживание»: если соперника можно добить — слабым оружием, мощное сберечь.
+  if (open && game.mode === WIN_MODE.HP && !enemy.shield) {
+    const finisher = [...attacks].reverse().find((w) => roleOf(w).value >= enemy.hp + 4);
+    if (finisher) return aimWith(game, tank, finisher, target, level);
+  }
+  // Мало здоровья — чиниться.
+  if (skill('heal') && tank.hp < REPAIR_BELOW && tank.hp <= RULES.startHp - 20) return { weapon: skill('heal') };
+  // У соперника осталось мощное оружие или здоровья мало — поставить щит.
+  const threat = enemy.arsenal.some((w) => w.category === CATEGORY.POWER) || (game.mode === WIN_MODE.HP && tank.hp <= 40);
+  if (skill('defend') && !tank.shield && threat && rng.next() < SHIELD_CHANCE) return { weapon: skill('defend') };
+
   if (open) {
-    // «Выживание»: если соперника можно добить — слабым оружием, мощное сберечь.
-    if (game.mode === WIN_MODE.HP) {
-      const finisher = [...attacks].reverse().find((w) => roleOf(w).value >= enemy.hp + 4);
-      if (finisher) return aimWith(game, tank, finisher, target, level);
+    // На сопернике щит — сбить его самым дешёвым выстрелом, мощное не тратить.
+    if (enemy.shield) {
+      const cheap = [...attacks].reverse().find((w) => roleOf(w).aim === 'enemy');
+      if (cheap) return aimWith(game, tank, cheap, target, level);
     }
     // Иначе — самое сильное из двух лучших (немного разнообразия).
     const pick = attacks.length > 1 && rng.next() < 0.3 ? attacks[1] : attacks[0];
@@ -60,7 +79,7 @@ function planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
   }
 
   // Сменить место телепортом или стрелять тем, что не жалко.
-  const teleport = weapons.find((w) => roleOf(w).aim === 'none');
+  const teleport = skill('escape');
   if (teleport && rng.next() < 0.5) return { weapon: teleport };
   const cheapest = attacks[attacks.length - 1] ?? weapons[0];
   return aimWith(game, tank, cheapest, target, level);

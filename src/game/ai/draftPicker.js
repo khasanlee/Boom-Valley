@@ -1,6 +1,6 @@
 // Драфт бота: какую карточку взять из общего пула.
 
-import { roleOf } from './weaponRoles.js';
+import { draftValueOf } from './weaponRoles.js';
 
 /**
  * @param {'random'|'weighted'|'best'} style из уровня бота
@@ -11,7 +11,7 @@ export function pickDraftCard(draft, tank, style, rng) {
   if (cards.length === 0) return null;
   if (style === 'random') return rng.pick(cards).uid;
 
-  const value = (card) => roleOf(card.weapon).value;
+  const value = (card) => draftValueOf(card.weapon);
   if (style === 'best') {
     // Лучшее, но с лёгким разбросом, чтобы драфты не были одинаковыми.
     const scored = cards.map((card) => ({ card, score: value(card) + rng.range(0, 6) }));
