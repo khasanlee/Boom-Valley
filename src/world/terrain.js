@@ -2,6 +2,7 @@
 // Земля хранится в полном разрешении (1280×720), а на экран выводится уменьшенной вдвое
 // без сглаживания — поэтому все узоры рассчитаны блоками 2×2.
 // Земля хранится как маска: для каждого пикселя 1 — земля, 0 — воздух.
+// Вторая маска hard — прочный камень: он тоже земля, но взрывы и туннели его не разрушают.
 // Картинка земли рисуется попиксельно в отдельный canvas и перерисовывается
 // только в тех столбцах, которые изменились (после взрыва).
 
@@ -16,6 +17,7 @@ export class Terrain {
     this.width = width;
     this.height = height;
     this.mask = new Uint8Array(width * height);
+    this.hard = new Uint8Array(width * height); // 1 — неразрушимый камень
     // Исходная линия поверхности: трава растёт только возле неё,
     // а стенки воронок рисуются как голый грунт.
     this.grassLine = new Float32Array(width);
@@ -34,7 +36,45 @@ export class Terrain {
       dirt: hexToPixel(palette.dirt),
       dirtDark: hexToPixel(palette.dirtDark),
       speck: hexToPixel(palette.speck),
+      rock: hexToPixel(palette.rock ?? '#9aa39f'),
+      rockLight: hexToPixel(palette.rockLight ?? '#bcc4c0'),
+      rockDark: hexToPixel(palette.rockDark ?? '#7a8480'),
     };
+  }
+
+  /** Прочный камень в этой точке? */
+  isHard(x, y) {
+    x = Math.floor(x);
+    y = Math.floor(y);
+    if (x < 0 || x >= this.width || y < 0 || y >= this.height) return false;
+    return this.hard[y * this.width + x] === 1;
+  }
+
+  /**
+   * Положить неразрушимый камень: круг с неровным краем (радиус «гуляет» по углу).
+   * @param {number[]} bumps коэффициенты неровности края, по одному на сектор
+   */
+  addRock(cx, cy, radius, bumps) {
+    const { width, height, mask, hard } = this;
+    const reach = radius * 1.25;
+    const x0 = Math.max(0, Math.floor(cx - reach));
+    const x1 = Math.min(width - 1, Math.ceil(cx + reach));
+    const y0 = Math.max(0, Math.floor(cy - reach));
+    const y1 = Math.min(height - 1, Math.ceil(cy + reach));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const angle = Math.atan2(y - cy, x - cx) + Math.PI; // 0..2π
+        const sector = (angle / (Math.PI * 2)) * bumps.length;
+        const i = Math.floor(sector) % bumps.length;
+        const j = (i + 1) % bumps.length;
+        const k = bumps[i] + (bumps[j] - bumps[i]) * (sector - Math.floor(sector)); // плавно между секторами
+        if (Math.hypot(x - cx, (y - cy) * 1.15) <= radius * k) {
+          mask[y * width + x] = 1;
+          hard[y * width + x] = 1;
+        }
+      }
+    }
+    this.redraw(x0 - 3, x1 + 3);
   }
 
   /** Заполнить землю по карте высот (всё ниже линии — земля). */
@@ -81,7 +121,8 @@ export class Terrain {
       const dy = y - cy;
       for (let x = x0; x <= x1; x++) {
         const dx = x - cx;
-        if (dx * dx + dy * dy <= r2) mask[y * width + x] = 0;
+        const i = y * width + x;
+        if (dx * dx + dy * dy <= r2 && !this.hard[i]) mask[i] = 0; // камень не разрушается
       }
     }
     // +3 столбца по краям: у соседей мог появиться новый контур (он проверяется на 2 px вбок).
@@ -102,6 +143,22 @@ export class Terrain {
       for (let x = x0; x <= x1; x++) {
         const dx = x - cx;
         if (dx * dx + dy * dy <= r2) mask[y * width + x] = 1;
+      }
+    }
+    this.redraw(x0 - 3, x1 + 3);
+  }
+
+  /** Вырезать прямоугольник (яма под танком в зыбучем песке). Камень не трогается. */
+  carveRect(x, y, w, h) {
+    const { width, height, mask, hard } = this;
+    const x0 = Math.max(0, Math.floor(x));
+    const x1 = Math.min(width - 1, Math.ceil(x + w) - 1);
+    const y0 = Math.max(0, Math.floor(y));
+    const y1 = Math.min(height - 1, Math.ceil(y + h) - 1);
+    for (let yy = y0; yy <= y1; yy++) {
+      for (let xx = x0; xx <= x1; xx++) {
+        const i = yy * width + xx;
+        if (!hard[i]) mask[i] = 0;
       }
     }
     this.redraw(x0 - 3, x1 + 3);
@@ -141,6 +198,11 @@ export class Terrain {
         continue;
       }
 
+      if (this.hard[i]) {
+        pixels[i] = this.rockPixel(x, y);
+        continue;
+      }
+
       const depth = y - grassTop;
       if (this.isEdge(x, y)) {
         pixels[i] = colors.outline;
@@ -163,6 +225,19 @@ export class Terrain {
         pixels[i] = dark ? colors.dirtDark : colors.dirt;
       }
     }
+  }
+
+  /** Цвет пикселя камня: контур по краю, блик сверху-слева, тень снизу-справа, редкие трещинки. */
+  rockPixel(x, y) {
+    const { colors } = this;
+    const bx = x & ~1; // блоки 2×2, как у остальной земли
+    const by = y & ~1;
+    const rockAt = (dx, dy) => this.isHard(bx + dx, by + dy);
+    if (!rockAt(-2, 0) || !rockAt(2, 0) || !rockAt(0, -2) || !rockAt(0, 2)) return colors.outline;
+    if (!rockAt(-6, -6) || !rockAt(0, -6)) return colors.rockLight;
+    if (!rockAt(6, 6) || !rockAt(0, 8)) return colors.rockDark;
+    if (pixelHash(bx >> 1, by >> 1) % 23 === 0) return colors.rockDark;
+    return colors.rock;
   }
 
   /** Пиксель земли на границе с воздухом — рисуем его контуром (толщиной в 2 px = 1 пиксель на экране). */

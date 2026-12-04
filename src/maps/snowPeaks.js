@@ -4,9 +4,14 @@ export const snowPeaks = {
   id: 'snowPeaks',
   nameKey: 'map.snowPeaks',
   scenery: 'snow',
+  hazards: ['icicles'], // опасности карты (см. world/hazards/)
   weather: 'snow',
 
   spawn: [0.13, 0.87],
+  spawnRanges: [
+    [0.06, 0.3],
+    [0.7, 0.94],
+  ],
 
   terrain: {
     baseLevel: 0.66,

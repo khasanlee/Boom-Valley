@@ -18,6 +18,9 @@ import { Tank } from '../entities/tank.js';
 import { Terrain } from '../world/terrain.js';
 import { generateHeights } from '../world/terrainGenerator.js';
 import { Wind } from '../world/wind.js';
+import { createHazards } from '../world/hazards/index.js';
+import { placeRocks } from '../world/rocks.js';
+import { pickSpawns } from '../world/spawn.js';
 import { dealRandomArsenals } from './arsenal.js';
 import { isOutOfWorld, traceSegment } from './collision.js';
 import { Draft } from './draft.js';
@@ -45,20 +48,28 @@ export class Game {
     this.pointer = pointer; // мышь над полем
     this.rng = rng;
 
-    const heights = generateHeights(WORLD.width, WORLD.height, map.terrain, map.spawn, rng);
+    // Танки каждую партию стоят в разных местах.
+    const spawn = pickSpawns(map, rng);
+    const spawnXs = spawn.map((share) => Math.round(share * WORLD.width));
+    const heights = generateHeights(WORLD.width, WORLD.height, map.terrain, spawn, rng);
     this.terrain = new Terrain(WORLD.width, WORLD.height, map.palette);
     this.terrain.fillFromHeights(heights);
+    placeRocks(this.terrain, map.rocks, spawnXs, rng);
 
     this.tanks = PLAYERS.map(
       (player) =>
         new Tank({
           ...player,
-          x: Math.round(map.spawn[player.id] * WORLD.width),
+          x: spawnXs[player.id],
           hp: RULES.startHp,
           moves: RULES.movesPerPlayer,
         }),
     );
     for (const tank of this.tanks) tank.placeOnGround(this.terrain);
+
+    // Опасности карты: зыбучие пески, вулканы, сосульки, курицы.
+    this.hazards = createHazards(map, this, rng, spawnXs);
+    this.obstacles = this.hazards.filter((hazard) => hazard.hitTest);
 
     this.wind = new Wind(rng);
     this.wind.randomize();
@@ -221,6 +232,7 @@ export class Game {
       const amount = explosionDamage({ tank, x, y, radius, damage, direct: tank === directTank });
       if (amount > 0) this.applyDamage(tank, amount, attacker);
     }
+    for (const hazard of this.hazards) hazard.onExplosion?.(this, x, y, radius, attacker);
   }
 
   /** Только картинка, без урона и воронки: style — 'blast', 'dust' или 'teleport'. */
@@ -235,7 +247,7 @@ export class Game {
    * «На очки»: урон по сопернику — очки стрелявшему; урон по себе — очки сопернику.
    * «Выживание»: урон отнимает здоровье.
    */
-  applyDamage(target, amount, attacker) {
+  applyDamage(target, amount, attacker, { fromMap = false } = {}) {
     if (target.destroyed) return;
 
     if (this.mode === WIN_MODE.HP) {
@@ -246,7 +258,8 @@ export class Game {
       receiver.score += amount;
     }
 
-    if (target !== attacker) {
+    // Урон от карты (зыбучий песок) не идёт в статистику соперника.
+    if (target !== attacker && !fromMap) {
       attacker.stats.damage += amount;
       if (this.shot?.shooter === attacker) this.shot.damage += amount;
     }
@@ -272,7 +285,15 @@ export class Game {
         this.draft.update(dt);
         break;
       case GAME_STATE.AIMING:
-        this.handleAimInput(dt);
+        if (this.actors.length > 0) {
+          // Пока карта что-то делает с танками (зыбучий песок) — стрелять нельзя.
+          this.clearPressed();
+          this.charging = false;
+          this.updateActors(dt);
+          if (this.actors.length === 0 && this.isMatchOver()) this.endMatch();
+        } else {
+          this.handleAimInput(dt);
+        }
         break;
       case GAME_STATE.MOVING:
         this.clearPressed();
@@ -290,6 +311,7 @@ export class Game {
         break;
       case GAME_STATE.RESOLVING:
         this.clearPressed();
+        this.updateActors(dt);
         this.resolveTimer -= dt;
         if (this.resolveTimer <= 0 && this.isSettled()) this.finishTurn();
         break;
@@ -303,6 +325,8 @@ export class Game {
       // Урон от падения — только если яму вырыл взрыв, а не сам танк съехал с обрыва.
       if (fallHeight > 0 && this.state !== GAME_STATE.MOVING) this.applyFallDamage(tank, fallHeight);
     }
+    for (const hazard of this.hazards) hazard.update?.(dt);
+    this.checkTanksOnHazards();
     for (const explosion of this.explosions) explosion.update(dt);
     this.explosions = this.explosions.filter((e) => !e.done);
     for (const text of this.floatingTexts) text.update(dt);
@@ -386,6 +410,18 @@ export class Game {
     }
   }
 
+  /** Танки стоят спокойно (начало хода или после взрывов) — проверяем, не на опасном ли месте. */
+  checkTanksOnHazards() {
+    if (this.state !== GAME_STATE.AIMING && this.state !== GAME_STATE.RESOLVING) return;
+    if (this.actors.length > 0 || this.tanks.some((t) => t.falling || t.jumping)) return;
+    for (const tank of this.tanks) {
+      if (tank.destroyed) continue;
+      for (const hazard of this.hazards) {
+        if (hazard.onTankSettled?.(this, tank)) return;
+      }
+    }
+  }
+
   /** Забыть нажатия, сделанные, пока действовать нельзя. */
   clearPressed() {
     this.input.clearPressed();
@@ -423,9 +459,16 @@ export class Game {
         terrain: this.terrain,
         tanks: this.tanks,
         ignoreTank,
+        obstacles: this.obstacles,
       });
 
-      if (hit) {
+      if (hit?.obstacle) {
+        // Врезался в препятствие карты (сосулька, курица) — дальше решает оно само.
+        projectile.x = hit.x;
+        projectile.y = hit.y;
+        hit.obstacle.onProjectileHit(this, projectile, hit);
+        projectile.alive = false;
+      } else if (hit) {
         projectile.x = hit.x;
         projectile.y = hit.y;
         // impact вернёт true, если снаряд продолжает жить (отскок, качение, рытьё).
@@ -467,7 +510,7 @@ export class Game {
 
   /** Всё успокоилось: взрывы отыграли, танки стоят на земле. */
   isSettled() {
-    return this.explosions.length === 0 && this.tanks.every((t) => !t.falling);
+    return this.explosions.length === 0 && this.actors.length === 0 && this.tanks.every((t) => !t.falling);
   }
 
   finishTurn() {
@@ -481,11 +524,15 @@ export class Game {
     }
 
     if (this.isMatchOver()) {
-      this.state = GAME_STATE.GAME_OVER;
-      this.result = decideResult(this.tanks, this.mode);
+      this.endMatch();
       return;
     }
     this.nextTurn();
+  }
+
+  endMatch() {
+    this.state = GAME_STATE.GAME_OVER;
+    this.result = decideResult(this.tanks, this.mode);
   }
 
   isMatchOver() {

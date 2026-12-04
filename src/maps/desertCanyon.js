@@ -5,9 +5,14 @@ export const desertCanyon = {
   id: 'desertCanyon',
   nameKey: 'map.desertCanyon',
   scenery: 'desert',
+  hazards: ['quicksand'], // опасности карты (см. world/hazards/)
   weather: null,
 
   spawn: [0.12, 0.88],
+  spawnRanges: [
+    [0.05, 0.24],
+    [0.76, 0.95],
+  ],
 
   terrain: {
     baseLevel: 0.5,
@@ -44,6 +49,8 @@ export const desertCanyon = {
     dirt: '#d39b6a',
     dirtDark: '#c1885a',
     speck: '#a06a45',
+    quicksand: '#b27a4c', // зыбучий песок — темнее и «мокрее» обычного
+    quicksandDark: '#7d5232',
 
     water: '#9cc9c0', // речка на дне каньона
     waterLight: '#cfe6df',

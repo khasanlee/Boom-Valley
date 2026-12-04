@@ -2,12 +2,14 @@
 // На игру не влияет — только картинка. Воронку в земле вырезает игра в момент взрыва.
 //
 // style: 'blast' — огненный взрыв; 'dust' — облако земли (Насыпь); 'teleport' — вспышка телепорта;
-//        'wave' — кольцо ударной волны.
+//        'wave' — кольцо ударной волны; 'ice' — осколки льда; 'feathers' — перья (курица).
 
 const PARTICLE_GRAVITY = 500;
 const FIRE_COLORS = ['#f6d58e', '#ef9a5c', '#e8625a'];
 const TELEPORT_COLORS = ['#7fd3e0', '#b48ce0', '#f8f8f1'];
 const WAVE_COLORS = ['#f8f8f1', '#c5d3cc'];
+const ICE_COLORS = ['#ffffff', '#d6ecf5', '#a9d3e6'];
+const FEATHER_COLORS = ['#ffffff', '#f3ecdc', '#f6d58e'];
 
 export class Explosion {
   constructor({ x, y, radius, dirtColors, style = 'blast' }) {
@@ -23,6 +25,8 @@ export class Explosion {
       dust: [dirtColors, dirtColors],
       teleport: [TELEPORT_COLORS, TELEPORT_COLORS],
       wave: [WAVE_COLORS, dirtColors],
+      ice: [ICE_COLORS, ICE_COLORS],
+      feathers: [FEATHER_COLORS, FEATHER_COLORS],
     };
     this.particles = createParticles(x, y, radius, ...colors[style]);
   }

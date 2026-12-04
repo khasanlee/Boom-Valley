@@ -7,9 +7,17 @@ export const greenHills = {
 
   scenery: 'pines', // что нарисовано на фоне (см. render/scenery/)
   weather: null, // погода поверх фона: 'snow', 'embers' или null
+  hazards: [], // опасности карты: 'quicksand', 'vents', 'icicles', 'chickens' (см. world/hazards/)
 
-  // Где стоят танки (доля ширины карты) — по одному числу на игрока.
+  // Где стоят танки (доля ширины карты): spawn — середина, spawnRanges — откуда выбирается каждую партию.
   spawn: [0.14, 0.86],
+  spawnRanges: [
+    [0.06, 0.3],
+    [0.7, 0.94],
+  ],
+
+  // Неразрушимые камни в холмах: сколько и какого радиуса, px.
+  rocks: { count: [3, 5], radius: [14, 32] },
 
   terrain: {
     baseLevel: 0.62, // средняя высота поверхности (доля высоты экрана, сверху вниз)
@@ -49,6 +57,9 @@ export const greenHills = {
     dirt: '#b8937b',
     dirtDark: '#a5806a',
     speck: '#8a6a55',
+    rock: '#a3aaa6',
+    rockLight: '#c3c9c5',
+    rockDark: '#808985',
 
     // Вода внизу экрана
     water: '#9ec8c1',

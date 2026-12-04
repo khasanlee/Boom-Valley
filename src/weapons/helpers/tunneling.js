@@ -22,7 +22,8 @@ export function startTunnel(projectile, { maxDive = Math.PI / 2 } = {}) {
 /**
  * Один шаг рытья.
  * @param {boolean} stopAtExit сообщить 'exited', когда земля впереди кончилась (вышли с другой стороны)
- * @returns {'digging'|'tank'|'gone'|'exited'} tank — упёрся в танк (projectile.data.touchedTank)
+ * @returns {'digging'|'tank'|'gone'|'exited'|'rock'} tank — упёрся в танк (projectile.data.touchedTank),
+ *   rock — упёрся в неразрушимый камень
  */
 export function tunnelStep(game, projectile, dt, { speed, carveRadius, carveEvery, maxDistance, stopAtExit = false }) {
   const { terrain, tanks } = game;
@@ -37,6 +38,7 @@ export function tunnelStep(game, projectile, dt, { speed, carveRadius, carveEver
     data.dug += 1;
 
     if (projectile.x < 0 || projectile.x >= terrain.width || projectile.y >= terrain.height) return 'gone';
+    if (terrain.isHard(projectile.x, projectile.y)) return 'rock';
 
     const tank = tanks.find((t) => !t.destroyed && t !== projectile.owner && t.containsPoint(projectile.x, projectile.y));
     if (tank) {

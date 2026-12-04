@@ -4,9 +4,14 @@ export const nightRuins = {
   id: 'nightRuins',
   nameKey: 'map.nightRuins',
   scenery: 'ruins',
+  hazards: ['chickens'], // опасности карты (см. world/hazards/)
   weather: null,
 
   spawn: [0.14, 0.86],
+  spawnRanges: [
+    [0.06, 0.3],
+    [0.7, 0.94],
+  ],
 
   terrain: {
     baseLevel: 0.62,

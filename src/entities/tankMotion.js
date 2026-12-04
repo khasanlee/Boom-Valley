@@ -108,3 +108,43 @@ export class TankPush {
     return false;
   }
 }
+
+/**
+ * Зыбучий песок: танк медленно погружается — песок под ним уходит, и танк оказывается в яме.
+ * В конце вызывается onDone (там игра наносит урон).
+ */
+export class TankSink {
+  constructor({ tank, terrain, depth = 30, duration = 1.6, onDone }) {
+    this.tank = tank;
+    this.terrain = terrain;
+    this.speed = depth / duration;
+    this.remaining = depth;
+    this.onDone = onDone;
+    this.done = false;
+    this.time = 0;
+    tank.jumping = true; // падением управляем сами
+  }
+
+  update(dt) {
+    if (this.done) return;
+    const { tank, terrain } = this;
+    this.time += dt;
+    const step = Math.min(this.remaining, this.speed * dt);
+    // Песок под гусеницами уходит вниз вместе с танком.
+    const half = TANK.width / 2 + 2;
+    terrain.carveRect(tank.x - half, tank.y - TANK.height - 4, half * 2, TANK.height + 4 + Math.ceil(step) + 1);
+    if (terrain.isHard(tank.x, tank.y + step)) this.remaining = 0; // упёрлись в камень
+    else {
+      tank.y += step;
+      this.remaining -= step;
+    }
+    tank.tilt = Math.sin(this.time * 18) * 0.05; // танк покачивается, пока тонет
+
+    if (this.remaining <= 0) {
+      tank.jumping = false;
+      tank.updateTilt(terrain);
+      this.done = true;
+      this.onDone?.();
+    }
+  }
+}

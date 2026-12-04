@@ -34,6 +34,11 @@ export const teleport = defineWeapon({
 
 function findSafeSpot(game, tank) {
   const { terrain, tanks, rng } = game;
+  // Опасности карты могут подсунуть своё место (зыбучий песок).
+  for (const hazard of game.hazards) {
+    const spot = hazard.teleportSpot?.(game, tank);
+    if (spot != null) return spot;
+  }
   for (let i = 0; i < ATTEMPTS; i++) {
     const x = Math.round(rng.range(EDGE_MARGIN, terrain.width - EDGE_MARGIN));
     if (tanks.some((other) => other !== tank && Math.abs(other.x - x) < MIN_DISTANCE)) continue;

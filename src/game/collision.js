@@ -3,9 +3,11 @@
 // весь отрезок «откуда → куда» с шагом в 1 пиксель — так он не «проскочит» тонкую стенку.
 
 /**
- * @returns {{x:number, y:number, tank:object|null} | null} точка попадания или null
+ * @param {Array} obstacles препятствия в воздухе (опасности карты с hitTest): сосульки, курицы
+ * @returns {{x:number, y:number, tank:object|null, obstacle?:object, target?:object} | null}
+ *   точка попадания или null; obstacle — опасность карты, target — во что именно попали
  */
-export function traceSegment(from, to, { terrain, tanks, ignoreTank = null }) {
+export function traceSegment(from, to, { terrain, tanks, ignoreTank = null, obstacles = [] }) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy)));
@@ -16,6 +18,10 @@ export function traceSegment(from, to, { terrain, tanks, ignoreTank = null }) {
 
     for (const tank of tanks) {
       if (tank !== ignoreTank && tank.containsPoint(x, y)) return { x, y, tank };
+    }
+    for (const obstacle of obstacles) {
+      const target = obstacle.hitTest(x, y);
+      if (target) return { x, y, tank: null, obstacle, target };
     }
     if (terrain.isSolid(x, y)) return { x, y, tank: null };
   }

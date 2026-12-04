@@ -5,9 +5,14 @@ export const volcanoIsland = {
   id: 'volcanoIsland',
   nameKey: 'map.volcanoIsland',
   scenery: 'volcano',
+  hazards: ['vents'], // опасности карты (см. world/hazards/)
   weather: 'embers',
 
   spawn: [0.17, 0.83],
+  spawnRanges: [
+    [0.11, 0.33],
+    [0.67, 0.89],
+  ],
 
   terrain: {
     baseLevel: 0.6,

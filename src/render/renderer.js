@@ -6,6 +6,7 @@
 import { RENDER, WORLD } from '../config.js';
 import { drawActor, drawTargetMarker } from './actorRenderer.js';
 import { Background } from './background.js';
+import { drawHazards } from './hazardRenderer.js';
 import { drawExplosion, drawFloatingText, drawProjectile } from './effectsRenderer.js';
 import { drawTank } from './tankRenderer.js';
 import { drawWater } from './water.js';
@@ -47,6 +48,7 @@ export class Renderer {
 
     this.background.draw(ctx);
     ctx.drawImage(game.terrain.canvas, 0, 0, WIDTH, HEIGHT);
+    drawHazards(ctx, game, 'ground', this.time);
 
     const weapon = game.currentTank.selectedWeapon;
     for (const tank of game.tanks) {
@@ -62,6 +64,7 @@ export class Renderer {
     for (const projectile of game.projectiles) drawProjectile(ctx, projectile);
     for (const explosion of game.explosions) drawExplosion(ctx, explosion);
     for (const actor of game.actors) drawActor(ctx, actor);
+    drawHazards(ctx, game, 'sky', this.time);
 
     // Оружие с наведением кликом: показываем, куда упадёт.
     if (game.isAiming && weapon?.targeting === 'point' && game.pointer.inside) {

@@ -21,6 +21,8 @@ const TRAIL_COLORS = {
   nuke: '#c5d3cc',
   bomb: '#c5d3cc',
   rocket: '#ef9a5c',
+  icicle: '#ffffff',
+  egg: '#f3ecdc',
   spark: '#f6d58e',
 };
 
@@ -93,6 +95,27 @@ const LOOKS = {
       pixelRect(ctx, x - 2, y, 1, 1, color);
       pixelRect(ctx, x + 2, y, 1, 1, color);
     }
+  },
+  icicle: (ctx, x, y, projectile) => {
+    // Падает остриём вниз: (x, y) — острие.
+    const length = Math.round((projectile.data.length ?? 80) / 2);
+    const half = Math.round((projectile.data.width ?? 16) / 4);
+    for (let i = 0; i < length; i++) {
+      const w = Math.max(0, Math.round(half * (i / length)));
+      const row = y - i;
+      pixelRect(ctx, x - w - 1, row, w * 2 + 3, 1, '#4c6170');
+      if (w > 0) {
+        pixelRect(ctx, x - w, row, w * 2 + 1, 1, '#d6ecf5');
+        pixelRect(ctx, x - w, row, 1, 1, '#ffffff');
+      }
+    }
+  },
+  egg: (ctx, x, y) => {
+    pixelRect(ctx, x - 2, y - 3, 5, 7, OUTLINE_COLOR);
+    pixelRect(ctx, x - 3, y - 2, 7, 5, OUTLINE_COLOR);
+    pixelRect(ctx, x - 1, y - 2, 3, 5, '#fbf6ea');
+    pixelRect(ctx, x - 2, y - 1, 5, 3, '#fbf6ea');
+    pixelRect(ctx, x - 1, y - 2, 1, 1, '#ffffff');
   },
   nuke: (ctx, x, y) => {
     // Бомба носом вниз: корпус, стабилизаторы сверху.

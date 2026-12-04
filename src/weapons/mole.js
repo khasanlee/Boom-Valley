@@ -1,7 +1,7 @@
 // «Крот» — проходит сквозь землю по той же дуге, по которой летел: та же сторона, тот же угол,
 // гравитация тянет его вниз и под землёй — только движется он там медленнее и роет туннель.
 // Вылез из земли — летит дальше и взрывается при следующем касании.
-// Под землёй взрывается, если упёрся в танк, прорыл 420 px или дошёл до края карты.
+// Под землёй взрывается, если упёрся в танк или камень, прорыл 420 px или дошёл до края карты.
 import { PHYSICS } from '../config.js';
 import { CATEGORY, defineWeapon } from './defineWeapon.js';
 import { startTunnel, tunnelStep } from './helpers/tunneling.js';
@@ -52,7 +52,7 @@ export const mole = defineWeapon({
       projectile.mode = 'fly';
       projectile.data.surfaced = true;
       projectile.trail = [];
-    } else if (status === 'tank' || projectile.data.dug >= MAX_TUNNEL) {
+    } else if (status === 'tank' || status === 'rock' || projectile.data.dug >= MAX_TUNNEL) {
       game.explodeProjectile(projectile, projectile.data.touchedTank ?? null);
       projectile.alive = false;
     }
