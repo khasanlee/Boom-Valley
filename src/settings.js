@@ -1,4 +1,5 @@
-// Настройки партии, которые выбираются в главном меню. Запоминаются между запусками (localStorage).
+// Настройки: партия (главное меню) и игра (экран «Настройки»). Запоминаются между запусками (localStorage).
+// Язык хранится отдельно — в i18n/i18n.js.
 
 import { WEAPON_MODE, WIN_MODE } from './game/rules.js';
 import { MAPS, RANDOM_MAP } from './maps/index.js';
@@ -10,6 +11,12 @@ export const OPPONENT = {
 
 export const BOT_LEVEL = { EASY: 'easy', MEDIUM: 'medium', HARD: 'hard' };
 
+/** Тряска экрана при взрывах. */
+export const SHAKE = { ON: 'on', OFF: 'off' };
+
+/** Темп бота: «быстрый» меньше думает и быстрее крутит ствол. */
+export const BOT_PACE = { NORMAL: 'normal', FAST: 'fast' };
+
 const STORAGE_KEY = 'boomValley.settings';
 
 const DEFAULTS = {
@@ -18,6 +25,8 @@ const DEFAULTS = {
   mode: WIN_MODE.SCORE,
   weaponMode: WEAPON_MODE.DRAFT,
   mapId: MAPS[0].id,
+  shake: SHAKE.ON,
+  botPace: BOT_PACE.NORMAL,
 };
 
 /** Допустимые значения каждой настройки — чтобы не подхватить мусор из старой версии. */
@@ -27,6 +36,8 @@ const ALLOWED = {
   mode: Object.values(WIN_MODE),
   weaponMode: Object.values(WEAPON_MODE),
   mapId: [...MAPS.map((map) => map.id), RANDOM_MAP],
+  shake: Object.values(SHAKE),
+  botPace: Object.values(BOT_PACE),
 };
 
 export function loadSettings() {

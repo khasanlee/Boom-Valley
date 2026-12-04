@@ -16,14 +16,18 @@ import { applyTranslations } from './i18n/i18n.js';
 import { resolveMap } from './maps/index.js';
 import { Renderer } from './render/renderer.js';
 import { ArsenalPanel } from './ui/arsenalPanel.js';
+import { DealScreen } from './ui/dealScreen.js';
 import { DraftScreen } from './ui/draftScreen.js';
 import { GameOverScreen } from './ui/gameOverScreen.js';
 import { Hud } from './ui/hud.js';
 import { Scoreboard } from './ui/scoreboard.js';
 import { installWoodArt } from './ui/art/woodArt.js';
+import { HelpScreen } from './ui/helpScreen.js';
 import { MainMenu } from './ui/mainMenu.js';
+import { Screens } from './ui/screens.js';
+import { SettingsScreen } from './ui/settingsScreen.js';
 import { Topbar } from './ui/topbar.js';
-import { OPPONENT, loadSettings, saveSettings } from './settings.js';
+import { BOT_PACE, OPPONENT, SHAKE, loadSettings, saveSettings } from './settings.js';
 
 installWoodArt(); // деревянные таблички для кнопок и панелей
 
@@ -43,35 +47,56 @@ newGame();
 function newGame() {
   const { mode, weaponMode, mapId, opponent, botLevel } = settings;
   const rng = createRandom();
-  game = new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng });
+  game = new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng, showDeal: true });
   bot = opponent === OPPONENT.BOT ? new Bot({ game, tank: game.tanks[1], level: botLevel }) : null;
+  applyGameSettings();
 }
 
-// Главное меню. Пока оно открыто, партия стоит на паузе.
+/** Настройки, которые действуют прямо во время партии. */
+function applyGameSettings() {
+  renderer.shakeEnabled = settings.shake === SHAKE.ON;
+  if (bot) bot.fast = settings.botPace === BOT_PACE.FAST;
+}
+
+// Экраны поверх игры: главное меню, «Как играть», «Настройки». Пока открыт любой — партия на паузе.
 let hasStarted = false; // была ли уже начата партия — тогда в меню есть «Продолжить»
-const menu = new MainMenu(document.getElementById('menu'), {
-  settings,
-  onChange: () => saveSettings(settings),
-  canContinue: () => hasStarted && !game.isGameOver,
-  onStart: () => {
-    hasStarted = true;
-    newGame();
-    menu.hide();
-  },
-  onContinue: () => menu.hide(),
+const canContinue = () => hasStarted && !game.isGameOver;
+const save = () => {
+  saveSettings(settings);
+  applyGameSettings();
+};
+const screens = new Screens({
+  menu: new MainMenu(document.getElementById('menu'), {
+    settings,
+    onChange: save,
+    canContinue,
+    onStart: () => {
+      hasStarted = true;
+      newGame();
+      screens.close();
+    },
+    onContinue: () => screens.close(),
+    onHelp: () => screens.show('help'),
+    onSettings: () => screens.show('settings'),
+  }),
+  help: new HelpScreen(document.getElementById('help'), { onBack: () => screens.show('menu') }),
+  settings: new SettingsScreen(document.getElementById('settings'), {
+    settings,
+    onChange: save,
+    onBack: () => screens.show('menu'),
+  }),
 });
 const openMenu = () => {
   input.clearPressed();
   pointer.clearPressed();
-  menu.show();
+  screens.show('menu');
 };
+// Esc: в бою — открыть меню; в меню — вернуться в игру; в «Как играть» и «Настройках» — назад в меню.
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Escape') return;
-  if (menu.visible) {
-    if (hasStarted && !game.isGameOver) menu.hide();
-  } else {
-    openMenu();
-  }
+  if (!screens.isOpen) openMenu();
+  else if (screens.current !== 'menu') screens.show('menu');
+  else if (canContinue()) screens.close();
 });
 
 const getGame = () => game;
@@ -80,22 +105,23 @@ const ui = [
   new Hud(document, { getGame }),
   new ArsenalPanel(document, { getGame }),
   new DraftScreen(document.getElementById('draft'), { getGame }),
+  new DealScreen(document.getElementById('deal'), { getGame }),
   new Scoreboard(document.getElementById('scoreboard'), { getGame }),
   new GameOverScreen(document.getElementById('game-over'), { getGame, onPlayAgain: newGame, onMenu: openMenu }),
 ];
 
 applyTranslations();
-menu.show();
+screens.show('menu');
 
 startGameLoop({
   fixedDt: PHYSICS.fixedDt,
   update: (dt) => {
-    if (menu.visible) return;
+    if (screens.isOpen) return;
     bot?.update(dt);
     game.update(dt);
   },
   render: (dt) => {
-    if (menu.visible) return; // поле скрыто меню — не тратим время на отрисовку
+    if (screens.isOpen) return; // поле скрыто — не тратим время на отрисовку
     renderer.render(game, dt);
     for (const part of ui) part.update();
   },

@@ -27,6 +27,7 @@ import { Draft } from './draft.js';
 import { WEAPON_MODE, WIN_MODE, decideResult, explosionDamage, fallDamage } from './rules.js';
 
 export const GAME_STATE = {
+  DEAL: 'deal', // показываем случайные наборы оружия, ждём «В бой!»
   DRAFT: 'draft',
   AIMING: 'aiming',
   MOVING: 'moving',
@@ -41,7 +42,8 @@ const SELF_DAMAGE_COLOR = '#f8f8f1';
 const SHIELD_COLOR = '#7fd3e0';
 
 export class Game {
-  constructor({ map, mode = WIN_MODE.SCORE, weaponMode = WEAPON_MODE.DRAFT, input, pointer, rng }) {
+  /** showDeal — перед боем показать случайные наборы (экран ui/dealScreen.js); без него бой начинается сразу. */
+  constructor({ map, mode = WIN_MODE.SCORE, weaponMode = WEAPON_MODE.DRAFT, input, pointer, rng, showDeal = false }) {
     this.map = map;
     this.mode = mode;
     this.weaponMode = weaponMode;
@@ -99,7 +101,7 @@ export class Game {
       const hands = dealRandomArsenals(rng, this.tanks.length, mode);
       this.tanks.forEach((tank, i) => tank.setArsenal(hands[i]));
       this.currentIndex = rng.int(0, this.tanks.length - 1);
-      this.state = GAME_STATE.AIMING;
+      this.state = showDeal ? GAME_STATE.DEAL : GAME_STATE.AIMING;
     }
   }
 
@@ -119,6 +121,10 @@ export class Game {
     return this.state === GAME_STATE.DRAFT;
   }
 
+  get isShowingDeal() {
+    return this.state === GAME_STATE.DEAL;
+  }
+
   opponentOf(tank) {
     return this.tanks.find((other) => other !== tank);
   }
@@ -132,6 +138,13 @@ export class Game {
     const picked = this.draft.pick(uid);
     if (this.draft.isDone) this.startBattle();
     return picked;
+  }
+
+  /** Игроки посмотрели свои наборы — в бой. */
+  confirmDeal() {
+    if (!this.isShowingDeal) return;
+    this.clearPressed();
+    this.state = GAME_STATE.AIMING;
   }
 
   startBattle() {
@@ -293,6 +306,9 @@ export class Game {
       case GAME_STATE.DRAFT:
         this.clearPressed();
         this.draft.update(dt);
+        break;
+      case GAME_STATE.DEAL:
+        this.clearPressed();
         break;
       case GAME_STATE.AIMING:
         if (this.actors.length > 0) {

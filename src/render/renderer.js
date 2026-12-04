@@ -22,6 +22,7 @@ export class Renderer {
     this.ctx.imageSmoothingEnabled = false;
     this.time = 0;
     this.background = null;
+    this.shakeEnabled = true; // тряска экрана при взрывах (выключается в «Настройках»)
     this.backgroundGame = null;
   }
 
@@ -41,7 +42,7 @@ export class Renderer {
 
     ctx.save();
     // Тряска экрана — целыми пикселями, чтобы картинка не размывалась.
-    if (game.shake > 0) {
+    if (this.shakeEnabled && game.shake > 0) {
       const amount = game.shake / RENDER.pixelScale;
       ctx.translate(Math.round((Math.random() - 0.5) * amount), Math.round((Math.random() - 0.5) * amount));
     }

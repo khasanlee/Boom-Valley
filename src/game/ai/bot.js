@@ -13,6 +13,7 @@ const ROTATE_SPEED = 140; // как быстро бот крутит ствол,
 const INSTANT_DELAY = 0.45; // пауза перед телепортом или самолётом, сек
 const AFTER_DRIVE_THINK = 0.4; // после поездки думает недолго
 const DRAFT_DELAY = [0.5, 0.9]; // пауза перед выбором карточки, сек
+const FAST_PACE = 2.5; // «быстрый» темп: во столько раз быстрее думает, крутит ствол и набирает силу
 
 const PHASE = {
   THINK: 'think', // думает
@@ -25,14 +26,15 @@ const PHASE = {
 
 export class Bot {
   /**
-   * @param {{game: object, tank: object, level: string, rng?: object}} options
-   *   level — 'easy' | 'medium' | 'hard' (см. levels.js)
+   * @param {{game: object, tank: object, level: string, fast?: boolean, rng?: object}} options
+   *   level — 'easy' | 'medium' | 'hard' (см. levels.js); fast — быстрый темп (настройка игрока)
    */
-  constructor({ game, tank, level, rng = createRandom() }) {
+  constructor({ game, tank, level, fast = false, rng = createRandom() }) {
     this.game = game;
     this.tank = tank;
     this.level = getBotLevel(level);
     this.rng = rng;
+    this.fast = fast;
     tank.isBot = true;
     tank.nameKey = 'player.bot';
 
@@ -46,6 +48,8 @@ export class Bot {
 
   update(dt) {
     const { game, tank } = this;
+    // Темп влияет только на «руки» бота (паузы, поворот ствола, набор силы), не на физику игры.
+    if (this.fast) dt *= FAST_PACE;
     if (game.isDrafting) {
       this.updateDraft(dt);
       return;

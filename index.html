@@ -9,6 +9,9 @@
   <body>
     <!-- Главное меню (заполняется из ui/mainMenu.js) -->
     <section class="menu" id="menu" hidden></section>
+    <!-- «Как играть» (ui/helpScreen.js) и «Настройки» (ui/settingsScreen.js) -->
+    <section class="menu" id="help" hidden></section>
+    <section class="menu" id="settings" hidden></section>
 
     <main class="app">
       <header class="topbar">
@@ -46,6 +49,8 @@
             <div class="scoreboard" id="scoreboard"></div>
             <!-- Драфт оружия (заполняется из ui/draftScreen.js) -->
             <div class="overlay draft-overlay" id="draft" hidden></div>
+            <!-- Случайные наборы оружия перед боем (заполняется из ui/dealScreen.js) -->
+            <div class="overlay draft-overlay" id="deal" hidden></div>
             <!-- Экран итогов (заполняется из ui/gameOverScreen.js) -->
             <div class="overlay" id="game-over" hidden></div>
           </div>

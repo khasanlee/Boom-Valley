@@ -1,7 +1,8 @@
-// Главное меню: соперник, режим победы, как получить оружие, карта. «Начать игру» / «Продолжить».
+// Главное меню: соперник, режим победы, как получить оружие, карта.
+// Кнопки: «Продолжить», «Начать игру», «Как играть», «Настройки».
 // Каждая настройка — строка с вариантами-табличками; под строкой — пояснение к выбранному варианту.
 
-import { getLanguage, onLanguageChange, setLanguage, t } from '../i18n/i18n.js';
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import { WEAPON_MODE, WIN_MODE } from '../game/rules.js';
 import { MAPS, RANDOM_MAP } from '../maps/index.js';
 import { getMapPreviewUrl } from './art/mapPreview.js';
@@ -58,10 +59,10 @@ const ROWS = [
 export class MainMenu {
   /**
    * @param {HTMLElement} root элемент меню
-   * @param {{settings: object, onStart: () => void, onContinue: () => void,
-   *          canContinue: () => boolean, onChange: () => void}} handlers
+   * @param {{settings: object, onStart: () => void, onContinue: () => void, onHelp: () => void,
+   *          onSettings: () => void, canContinue: () => boolean, onChange: () => void}} handlers
    */
-  constructor(root, { settings, onStart, onContinue, canContinue, onChange }) {
+  constructor(root, { settings, onStart, onContinue, onHelp, onSettings, canContinue, onChange }) {
     this.root = root;
     this.settings = settings;
     this.canContinue = canContinue;
@@ -80,8 +81,10 @@ export class MainMenu {
         onStart();
       } else if (button.dataset.menu === 'continue') {
         onContinue();
-      } else if (button.dataset.menu === 'language') {
-        setLanguage(getLanguage() === 'ru' ? 'en' : 'ru');
+      } else if (button.dataset.menu === 'help') {
+        onHelp();
+      } else if (button.dataset.menu === 'settings') {
+        onSettings();
       }
     });
 
@@ -90,14 +93,12 @@ export class MainMenu {
 
   show() {
     this.visible = true;
-    document.body.classList.add('in-menu');
     this.root.hidden = false;
     this.render();
   }
 
   hide() {
     this.visible = false;
-    document.body.classList.remove('in-menu');
     this.root.hidden = true;
   }
 
@@ -138,7 +139,8 @@ export class MainMenu {
         <div class="menu-actions">
           ${this.canContinue() ? `<button class="wood-btn" data-menu="continue">${t('menu.continue')}</button>` : ''}
           <button class="wood-btn" data-menu="start">${t('menu.start')}</button>
-          <button class="wood-btn" data-menu="language">${getLanguage() === 'ru' ? 'EN' : 'RU'}</button>
+          <button class="wood-btn" data-menu="help">${t('menu.help')}</button>
+          <button class="wood-btn" data-menu="settings">${t('menu.settings')}</button>
         </div>
         <p class="menu-keys">${t('menu.keys')}</p>
       </div>
