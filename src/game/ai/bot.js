@@ -1,0 +1,190 @@
+// Бот: играет за один танк через те же действия, что и человек.
+// Ход бота: «думает» → выбирает оружие → плавно поворачивает ствол → набирает силу → стреляет.
+// Что именно сделать, решает turnPlanner.js; здесь — только как это сыграть на экране.
+
+import { CHARGE } from '../../config.js';
+import { createRandom } from '../../core/random.js';
+import { DRAFT_PHASE } from '../draft.js';
+import { pickDraftCard } from './draftPicker.js';
+import { getBotLevel } from './levels.js';
+import { planTurn } from './turnPlanner.js';
+
+const ROTATE_SPEED = 140; // как быстро бот крутит ствол, °/с
+const INSTANT_DELAY = 0.45; // пауза перед телепортом или самолётом, сек
+const AFTER_DRIVE_THINK = 0.4; // после поездки думает недолго
+const DRAFT_DELAY = [0.5, 0.9]; // пауза перед выбором карточки, сек
+
+const PHASE = {
+  THINK: 'think', // думает
+  AIM: 'aim', // крутит ствол
+  CHARGE: 'charge', // набирает силу
+  WAIT: 'wait', // пауза перед оружием «сразу»
+  DRIVE: 'drive', // едет
+  DONE: 'done', // ход сделан — ждём следующего
+};
+
+export class Bot {
+  /**
+   * @param {{game: object, tank: object, level: string, rng?: object}} options
+   *   level — 'easy' | 'medium' | 'hard' (см. levels.js)
+   */
+  constructor({ game, tank, level, rng = createRandom() }) {
+    this.game = game;
+    this.tank = tank;
+    this.level = getBotLevel(level);
+    this.rng = rng;
+    tank.isBot = true;
+    tank.nameKey = 'player.bot';
+
+    this.turn = null; // номер хода, который бот сейчас играет
+    this.phase = PHASE.DONE;
+    this.timer = 0;
+    this.plan = null;
+    this.drove = false; // уже ездил в этот ход
+    this.draftTimer = null;
+  }
+
+  update(dt) {
+    const { game, tank } = this;
+    if (game.isDrafting) {
+      this.updateDraft(dt);
+      return;
+    }
+    if (game.currentTank !== tank || !game.isAiming || game.actors.length > 0) return;
+
+    // Новый ход — начинаем думать.
+    if (game.turn !== this.turn) {
+      this.turn = game.turn;
+      this.drove = false;
+      this.think(this.rng.range(...this.level.thinkTime));
+    } else if (this.phase === PHASE.DRIVE) {
+      this.think(AFTER_DRIVE_THINK); // приехали — прицелиться заново
+    }
+
+    switch (this.phase) {
+      case PHASE.THINK:
+        this.timer -= dt;
+        if (this.timer <= 0) this.decide();
+        break;
+      case PHASE.AIM:
+        if (this.rotateBarrel(dt)) this.startShot();
+        break;
+      case PHASE.CHARGE:
+        this.chargePower(dt);
+        break;
+      case PHASE.WAIT:
+        this.timer -= dt;
+        if (this.timer <= 0) this.fire();
+        break;
+    }
+  }
+
+  // ─── Драфт ───
+
+  updateDraft(dt) {
+    const { draft } = this.game;
+    if (draft.phase !== DRAFT_PHASE.PICKING || draft.current !== this.tank) {
+      this.draftTimer = null;
+      return;
+    }
+    this.draftTimer ??= this.rng.range(...DRAFT_DELAY);
+    this.draftTimer -= dt;
+    if (this.draftTimer > 0) return;
+    this.draftTimer = null;
+    const uid = pickDraftCard(draft, this.tank, this.level.draft, this.rng);
+    if (uid !== null) this.game.pickDraftCard(uid, { byBot: true });
+  }
+
+  // ─── Ход ───
+
+  think(seconds) {
+    this.phase = PHASE.THINK;
+    this.timer = seconds;
+    this.plan = null;
+    this.tank.markerX = null;
+  }
+
+  /** Составить план и начать его выполнять. */
+  decide() {
+    const { game, tank } = this;
+    const plan = planTurn(game, tank, this.level, this.rng, { mayDrive: !this.drove });
+
+    if (plan.drive) {
+      this.drove = true;
+      if (game.startDrive(plan.drive)) {
+        this.phase = PHASE.DRIVE;
+        return;
+      }
+      // Ехать некуда — думаем дальше, но уже без поездки.
+      this.decide();
+      return;
+    }
+
+    this.plan = this.addMistakes(plan);
+    tank.selectWeapon(plan.weapon);
+    this.phase = PHASE.AIM;
+  }
+
+  /** Бот — не робот-снайпер: к идеальному выстрелу добавляется ошибка уровня. */
+  addMistakes(plan) {
+    const { aimNoise, powerNoise } = this.level;
+    const result = { ...plan };
+    if (plan.angle != null) result.angle = normalizeAngle(plan.angle + this.gauss() * aimNoise);
+    if (plan.power != null) {
+      result.power = Math.min(CHARGE.maxPower, Math.max(CHARGE.minPower, plan.power + this.gauss() * powerNoise));
+    }
+    if (plan.targetX != null) result.targetX = plan.targetX + this.gauss() * aimNoise * 8;
+    return result;
+  }
+
+  /** Повернуть ствол к нужному углу. true — довернули. */
+  rotateBarrel(dt) {
+    const { tank, plan } = this;
+    if (plan.angle == null) return true;
+    const diff = ((plan.angle - tank.angle + 540) % 360) - 180; // кратчайший поворот
+    const step = ROTATE_SPEED * dt;
+    if (Math.abs(diff) <= step) {
+      tank.setAngle(plan.angle);
+      return true;
+    }
+    tank.setAngle(tank.angle + Math.sign(diff) * step);
+    return false;
+  }
+
+  startShot() {
+    const { game, tank, plan } = this;
+    if (plan.weapon.instant) {
+      tank.markerX = plan.targetX ?? null; // маркер цели самолёта
+      this.phase = PHASE.WAIT;
+      this.timer = INSTANT_DELAY;
+      return;
+    }
+    game.charging = true; // шкала силы растёт, как у игрока
+    tank.setPower(CHARGE.minPower);
+    this.phase = PHASE.CHARGE;
+  }
+
+  chargePower(dt) {
+    const { tank, plan } = this;
+    const growth = ((CHARGE.maxPower - CHARGE.minPower) / CHARGE.timeToFull) * dt;
+    tank.setPower(Math.min(plan.power, tank.power + growth));
+    if (tank.power >= plan.power) this.fire();
+  }
+
+  fire() {
+    const { game, tank, plan } = this;
+    tank.markerX = null;
+    this.phase = PHASE.DONE;
+    game.fire({ targetX: plan.targetX });
+  }
+
+  /** Случайное число с «колоколом» вокруг 0 (примерно от -2 до 2). */
+  gauss() {
+    const { rng } = this;
+    return (rng.next() + rng.next() + rng.next() - 1.5) * 1.4;
+  }
+}
+
+function normalizeAngle(angle) {
+  return ((angle % 360) + 360) % 360;
+}

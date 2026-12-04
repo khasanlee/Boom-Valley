@@ -67,9 +67,11 @@ export class Renderer {
     drawHazards(ctx, game, 'sky', this.time);
 
     // Оружие с наведением кликом: показываем, куда упадёт.
-    if (game.isAiming && weapon?.targeting === 'point' && game.pointer.inside) {
-      const x = game.pointer.x;
-      drawTargetMarker(ctx, x, game.terrain.surfaceY(x), game.currentTank.color, this.time);
+    // У бота — точка, которую он выбрал; у игрока — курсор.
+    if (game.isAiming && weapon?.targeting === 'point') {
+      const tank = game.currentTank;
+      const x = tank.isBot ? tank.markerX : game.pointer.inside ? game.pointer.x : null;
+      if (x != null) drawTargetMarker(ctx, x, game.terrain.surfaceY(x), tank.color, this.time);
     }
 
     drawWater(ctx, game.map.palette, WIDTH, HEIGHT, this.time);

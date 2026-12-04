@@ -33,6 +33,8 @@ export class Tank {
     this.arsenal = []; // оставшееся оружие (одно оружие = один ход)
     this.selectedWeapon = null;
     this.movesLeft = moves;
+    this.isBot = false; // танком управляет компьютер
+    this.markerX = null; // куда бот навёл самолёт — для маркера цели
     this.fallStartY = 0; // откуда начал падать — для урона от падения
 
     // Статистика для экрана итогов.

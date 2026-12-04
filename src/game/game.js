@@ -124,8 +124,10 @@ export class Game {
 
   // ─── Драфт ───
 
-  pickDraftCard(uid) {
+  /** Взять карточку. Клик игрока, пока выбирает бот, не считается (byBot — выбор самого бота). */
+  pickDraftCard(uid, { byBot = false } = {}) {
     if (!this.isDrafting) return false;
+    if (this.draft.current.isBot && !byBot) return false;
     const picked = this.draft.pick(uid);
     if (this.draft.isDone) this.startBattle();
     return picked;
@@ -161,6 +163,7 @@ export class Game {
   }
 
   selectWeapon(weapon) {
+    if (this.currentTank.isBot) return; // за бота оружие выбирает он сам
     if (this.isAiming && !this.charging) this.currentTank.selectWeapon(weapon);
   }
 
@@ -337,6 +340,11 @@ export class Game {
   handleAimInput(dt) {
     const { input, pointer } = this;
     const tank = this.currentTank;
+    // Ход бота: он сам крутит ствол и стреляет (game/ai/bot.js), клавиши и мышь не действуют.
+    if (tank.isBot) {
+      this.clearPressed();
+      return;
+    }
     const weapon = tank.selectedWeapon;
 
     // Угол: ствол смотрит на курсор, пока курсор над полем.

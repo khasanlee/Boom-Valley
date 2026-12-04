@@ -2,7 +2,7 @@
 // и сбрасывает бомбу над каждой точкой из drops.
 
 const SPEED = 420; // px/s
-const ALTITUDE = 46; // высота полёта от верха экрана, px
+export const ALTITUDE = 46; // высота полёта от верха экрана, px
 const MARGIN = 80; // самолёт появляется и исчезает за краем экрана
 
 export class Plane {

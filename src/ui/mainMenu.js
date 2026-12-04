@@ -5,16 +5,27 @@ import { getLanguage, onLanguageChange, setLanguage, t } from '../i18n/i18n.js';
 import { WEAPON_MODE, WIN_MODE } from '../game/rules.js';
 import { MAPS, RANDOM_MAP } from '../maps/index.js';
 import { getMapPreviewUrl } from './art/mapPreview.js';
-import { OPPONENT } from '../settings.js';
+import { BOT_LEVEL, OPPONENT } from '../settings.js';
 
-/** Строки меню. disabled — вариант пока недоступен (бот появится на этапе 6). */
+/** Строки меню. disabled — вариант пока недоступен; showIf — строка видна не всегда. */
 const ROWS = [
   {
     key: 'opponent',
     labelKey: 'menu.opponent',
     choices: [
       { value: OPPONENT.PLAYER, textKey: 'menu.opponent.player', hintKey: 'menu.opponent.player.hint' },
-      { value: OPPONENT.BOT, textKey: 'menu.opponent.bot', hintKey: 'menu.opponent.bot.hint', disabled: true },
+      { value: OPPONENT.BOT, textKey: 'menu.opponent.bot', hintKey: 'menu.opponent.bot.hint' },
+    ],
+  },
+  {
+    key: 'botLevel',
+    labelKey: 'menu.botLevel',
+    showIf: (settings) => settings.opponent === OPPONENT.BOT, // только при игре против бота
+    compact: true, // три узкие таблички в один ряд
+    choices: [
+      { value: BOT_LEVEL.EASY, textKey: 'bot.easy', hintKey: 'menu.botLevel.easy.hint' },
+      { value: BOT_LEVEL.MEDIUM, textKey: 'bot.medium', hintKey: 'menu.botLevel.medium.hint' },
+      { value: BOT_LEVEL.HARD, textKey: 'bot.hard', hintKey: 'menu.botLevel.hard.hint' },
     ],
   },
   {
@@ -107,13 +118,14 @@ export class MainMenu {
       return `
         <div class="menu-row">
           <span class="menu-label">${t(row.labelKey)}</span>
-          <div class="menu-choices ${row.maps ? 'menu-maps' : ''}">${buttons}</div>
+          <div class="menu-choices ${row.maps ? 'menu-maps' : ''} ${row.compact ? 'menu-compact' : ''}">${buttons}</div>
           <p class="menu-hint">${t(selected.hintKey)}</p>
         </div>`;
     };
     // Слева — настройки партии, справа — выбор карты.
-    const settingsHtml = ROWS.filter((row) => !row.maps).map(rowHtml).join('');
-    const mapsHtml = ROWS.filter((row) => row.maps).map(rowHtml).join('');
+    const visible = ROWS.filter((row) => !row.showIf || row.showIf(this.settings));
+    const settingsHtml = visible.filter((row) => !row.maps).map(rowHtml).join('');
+    const mapsHtml = visible.filter((row) => row.maps).map(rowHtml).join('');
 
     this.root.innerHTML = `
       <div class="menu-inner">

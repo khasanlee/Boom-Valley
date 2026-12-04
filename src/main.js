@@ -10,6 +10,7 @@ import { startGameLoop } from './core/gameLoop.js';
 import { Input } from './core/input.js';
 import { Pointer } from './core/pointer.js';
 import { createRandom } from './core/random.js';
+import { Bot } from './game/ai/bot.js';
 import { Game } from './game/game.js';
 import { applyTranslations } from './i18n/i18n.js';
 import { resolveMap } from './maps/index.js';
@@ -22,7 +23,7 @@ import { Scoreboard } from './ui/scoreboard.js';
 import { installWoodArt } from './ui/art/woodArt.js';
 import { MainMenu } from './ui/mainMenu.js';
 import { Topbar } from './ui/topbar.js';
-import { loadSettings, saveSettings } from './settings.js';
+import { OPPONENT, loadSettings, saveSettings } from './settings.js';
 
 installWoodArt(); // деревянные таблички для кнопок и панелей
 
@@ -34,17 +35,16 @@ const renderer = new Renderer(canvas);
 // Настройки партии выбираются в главном меню и запоминаются.
 const settings = loadSettings();
 
-let game = createGame();
-
-function createGame() {
-  const { mode, weaponMode, mapId } = settings;
-  const rng = createRandom();
-  return new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng });
-}
+let game = null;
+let bot = null; // компьютерный соперник (если выбран в меню) — играет за второй танк
+newGame();
 
 /** Новая партия с текущими настройками. */
 function newGame() {
-  game = createGame();
+  const { mode, weaponMode, mapId, opponent, botLevel } = settings;
+  const rng = createRandom();
+  game = new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng });
+  bot = opponent === OPPONENT.BOT ? new Bot({ game, tank: game.tanks[1], level: botLevel }) : null;
 }
 
 // Главное меню. Пока оно открыто, партия стоит на паузе.
@@ -90,7 +90,9 @@ menu.show();
 startGameLoop({
   fixedDt: PHYSICS.fixedDt,
   update: (dt) => {
-    if (!menu.visible) game.update(dt);
+    if (menu.visible) return;
+    bot?.update(dt);
+    game.update(dt);
   },
   render: (dt) => {
     if (menu.visible) return; // поле скрыто меню — не тратим время на отрисовку

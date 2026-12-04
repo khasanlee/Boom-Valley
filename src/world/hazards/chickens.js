@@ -21,6 +21,7 @@ export class Chickens {
   constructor(game, rng) {
     this.type = 'chickens';
     this.layer = 'sky';
+    this.moving = true; // препятствие двигается — бот не может его учесть заранее
     this.rng = rng;
     this.width = game.terrain.width;
     this.chickens = Array.from({ length: COUNT }, () => this.createChicken(true));
