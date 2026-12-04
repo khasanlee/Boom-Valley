@@ -82,7 +82,6 @@
   "menu.weapons.draft.hint": "A coin toss decides who goes first. Then you take turns picking all 24 weapons.",
   "menu.weapons.random.hint": "The 24 weapons are split between you at random, 12 each, categories evenly.",
   "menu.map": "Map",
-  "menu.map.more": "More maps are coming in the next stage.",
   "menu.start": "Start game",
   "menu.continue": "Continue",
   "menu.keys": "Mouse — aim · Space or LMB — hold and release · A / D — drive · Q / E — weapon · Esc — menu",
@@ -99,5 +98,16 @@
   "weapon.sinkhole": "Sinkhole",
   "weapon.sinkhole.desc": "Blasts a deep shaft. A tank nearby falls in and takes fall damage.",
   "weapon.jump": "Jumper",
-  "weapon.jump.desc": "Your tank jumps where the barrel points, with the power you charge. Uses your turn."
+  "weapon.jump.desc": "Your tank jumps where the barrel points, with the power you charge. Uses your turn.",
+  "map.greenHills.desc": "Gentle hills and pines. A calm map to learn the ropes.",
+  "map.desertCanyon": "Desert Canyon",
+  "map.desertCanyon.desc": "Two plateaus with a deep canyon between. Lob your shots.",
+  "map.snowPeaks": "Snow Peaks",
+  "map.snowPeaks.desc": "A tall mountain in the middle. No straight shots — only high arcs.",
+  "map.volcanoIsland": "Volcano Island",
+  "map.volcanoIsland.desc": "Jagged rocks, cliffs into lava at the edges. Don't get pushed off.",
+  "map.nightRuins": "Night Ruins",
+  "map.nightRuins.desc": "A ruined city at night: steps, ledges and cover.",
+  "map.random": "Random",
+  "map.random.desc": "Every match on a random map."
 }

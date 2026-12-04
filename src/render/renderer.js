@@ -30,7 +30,7 @@ export class Renderer {
 
     // Новая партия → новый фон под палитру её карты.
     if (this.backgroundGame !== game) {
-      this.background = new Background(game.map.palette, WIDTH, HEIGHT);
+      this.background = new Background(game.map, WIDTH, HEIGHT);
       this.backgroundGame = game;
     }
     this.background.update(dt, game.wind.accel);
@@ -55,6 +55,7 @@ export class Renderer {
         active,
         charging: active && game.charging,
         aimGuide: active && !weapon?.instant, // у телепорта и авиаудара нет прицела
+        ink: game.map.palette.ink, // цвет пунктира прицела (светлый на тёмной карте)
         time: this.time,
       });
     }
@@ -69,6 +70,7 @@ export class Renderer {
     }
 
     drawWater(ctx, game.map.palette, WIDTH, HEIGHT, this.time);
+    this.background.drawWeather(ctx);
     for (const text of game.floatingTexts) drawFloatingText(ctx, text);
 
     ctx.restore();

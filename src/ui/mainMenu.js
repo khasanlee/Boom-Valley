@@ -3,7 +3,8 @@
 
 import { getLanguage, onLanguageChange, setLanguage, t } from '../i18n/i18n.js';
 import { WEAPON_MODE, WIN_MODE } from '../game/rules.js';
-import { MAPS } from '../maps/index.js';
+import { MAPS, RANDOM_MAP } from '../maps/index.js';
+import { getMapPreviewUrl } from './art/mapPreview.js';
 import { OPPONENT } from '../settings.js';
 
 /** Строки меню. disabled — вариант пока недоступен (бот появится на этапе 6). */
@@ -35,7 +36,11 @@ const ROWS = [
   {
     key: 'mapId',
     labelKey: 'menu.map',
-    choices: MAPS.map((map) => ({ value: map.id, textKey: map.nameKey, hintKey: 'menu.map.more' })),
+    maps: true, // варианты с картинкой-превью
+    choices: [
+      ...MAPS.map((map) => ({ value: map.id, textKey: map.nameKey, hintKey: `${map.nameKey}.desc`, map })),
+      { value: RANDOM_MAP, textKey: 'map.random', hintKey: 'map.random.desc' },
+    ],
   },
 ];
 
@@ -87,37 +92,50 @@ export class MainMenu {
 
   render() {
     if (!this.visible) return;
-    const rows = ROWS.map((row) => {
+    const rowHtml = (row) => {
       const selected = row.choices.find((c) => c.value === this.settings[row.key]) ?? row.choices[0];
       const buttons = row.choices
         .map(
           (choice) => `
-            <button class="menu-choice ${choice === selected ? 'is-selected' : ''}"
+            <button class="menu-choice ${row.maps ? 'menu-map' : ''} ${choice === selected ? 'is-selected' : ''}"
               data-setting="${row.key}" data-value="${choice.value}" ${choice.disabled ? 'disabled' : ''}>
-              ${t(choice.textKey)}${choice.disabled ? `<span class="menu-soon">${t('menu.soon')}</span>` : ''}
+              ${row.maps ? previewHtml(choice) : ''}
+              <span>${t(choice.textKey)}</span>${choice.disabled ? `<span class="menu-soon">${t('menu.soon')}</span>` : ''}
             </button>`,
         )
         .join('');
       return `
         <div class="menu-row">
           <span class="menu-label">${t(row.labelKey)}</span>
-          <div class="menu-choices">${buttons}</div>
+          <div class="menu-choices ${row.maps ? 'menu-maps' : ''}">${buttons}</div>
           <p class="menu-hint">${t(selected.hintKey)}</p>
         </div>`;
-    }).join('');
+    };
+    // Слева — настройки партии, справа — выбор карты.
+    const settingsHtml = ROWS.filter((row) => !row.maps).map(rowHtml).join('');
+    const mapsHtml = ROWS.filter((row) => row.maps).map(rowHtml).join('');
 
     this.root.innerHTML = `
       <div class="menu-inner">
         <h1 class="menu-logo">Boom Valley</h1>
         <p class="menu-tagline">${t('menu.tagline')}</p>
-        <div class="wood menu-box">${rows}</div>
+        <div class="menu-columns">
+          <div class="wood menu-box">${settingsHtml}</div>
+          <div class="wood menu-box menu-box-maps">${mapsHtml}</div>
+        </div>
         <div class="menu-actions">
           ${this.canContinue() ? `<button class="wood-btn" data-menu="continue">${t('menu.continue')}</button>` : ''}
-          <button class="wood-btn wood-btn-big" data-menu="start">${t('menu.start')}</button>
+          <button class="wood-btn" data-menu="start">${t('menu.start')}</button>
           <button class="wood-btn" data-menu="language">${getLanguage() === 'ru' ? 'EN' : 'RU'}</button>
         </div>
         <p class="menu-keys">${t('menu.keys')}</p>
       </div>
     `;
   }
+}
+
+/** Картинка карты; у «Случайной» — знак вопроса. */
+function previewHtml(choice) {
+  if (!choice.map) return '<span class="menu-map-thumb menu-map-random">?</span>';
+  return `<img class="menu-map-thumb" src="${getMapPreviewUrl(choice.map)}" alt="" draggable="false" />`;
 }

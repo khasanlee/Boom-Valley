@@ -12,7 +12,7 @@ import { Pointer } from './core/pointer.js';
 import { createRandom } from './core/random.js';
 import { Game } from './game/game.js';
 import { applyTranslations } from './i18n/i18n.js';
-import { getMap } from './maps/index.js';
+import { resolveMap } from './maps/index.js';
 import { Renderer } from './render/renderer.js';
 import { ArsenalPanel } from './ui/arsenalPanel.js';
 import { DraftScreen } from './ui/draftScreen.js';
@@ -38,7 +38,8 @@ let game = createGame();
 
 function createGame() {
   const { mode, weaponMode, mapId } = settings;
-  return new Game({ map: getMap(mapId), mode, weaponMode, input, pointer, rng: createRandom() });
+  const rng = createRandom();
+  return new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng });
 }
 
 /** Новая партия с текущими настройками. */

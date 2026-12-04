@@ -5,6 +5,9 @@ export const greenHills = {
   id: 'greenHills',
   nameKey: 'map.greenHills',
 
+  scenery: 'pines', // что нарисовано на фоне (см. render/scenery/)
+  weather: null, // погода поверх фона: 'snow', 'embers' или null
+
   // Где стоят танки (доля ширины карты) — по одному числу на игрока.
   spawn: [0.14, 0.86],
 

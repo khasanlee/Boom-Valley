@@ -1,7 +1,7 @@
 // Настройки партии, которые выбираются в главном меню. Запоминаются между запусками (localStorage).
 
 import { WEAPON_MODE, WIN_MODE } from './game/rules.js';
-import { MAPS } from './maps/index.js';
+import { MAPS, RANDOM_MAP } from './maps/index.js';
 
 export const OPPONENT = {
   PLAYER: 'player', // 1 на 1 за одним компьютером
@@ -26,7 +26,7 @@ const ALLOWED = {
   botLevel: Object.values(BOT_LEVEL),
   mode: Object.values(WIN_MODE),
   weaponMode: Object.values(WEAPON_MODE),
-  mapId: MAPS.map((map) => map.id),
+  mapId: [...MAPS.map((map) => map.id), RANDOM_MAP],
 };
 
 export function loadSettings() {

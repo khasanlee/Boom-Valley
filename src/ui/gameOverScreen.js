@@ -64,7 +64,7 @@ export class GameOverScreen {
         </table>
         <div class="result-actions">
           <button class="wood-btn" data-action="menu">${t('hud.menu')}</button>
-          <button class="wood-btn wood-btn-big" data-action="again">${t('result.again')}</button>
+          <button class="wood-btn" data-action="again">${t('result.again')}</button>
         </div>
       </div>
     `;

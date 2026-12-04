@@ -1,12 +1,13 @@
-// «Крот» — зарывается в землю почти горизонтально и роет до конца: насквозь через холм.
-// Вылез с другой стороны — летит дальше и взрывается при следующем касании.
-// Упёрся в танк под землёй — взрывается сразу. Не вылез за 420 px или дошёл до края карты — взрывается там.
+// «Крот» — проходит сквозь землю по той же дуге, по которой летел: та же сторона, тот же угол,
+// гравитация тянет его вниз и под землёй — только движется он там медленнее и роет туннель.
+// Вылез из земли — летит дальше и взрывается при следующем касании.
+// Под землёй взрывается, если упёрся в танк, прорыл 420 px или дошёл до края карты.
+import { PHYSICS } from '../config.js';
 import { CATEGORY, defineWeapon } from './defineWeapon.js';
 import { startTunnel, tunnelStep } from './helpers/tunneling.js';
 
 const MAX_TUNNEL = 420; // самый длинный туннель, px
-const MAX_DIVE = (8 * Math.PI) / 180; // роет почти горизонтально — так проходит холмы насквозь
-const EXIT_SPEED = 0.75; // доля скорости, с которой вылетает наружу
+const UNDERGROUND_PACE = 0.45; // под землёй время для крота идёт медленнее — дуга та же, но видно, как он роет
 
 export const mole = defineWeapon({
   id: 'mole',
@@ -14,18 +15,26 @@ export const mole = defineWeapon({
   explosionRadius: 38,
   damage: 36,
   impact(game, projectile, hit) {
-    // В танк или уже прорыл холм — взрыв.
+    // В танк или уже прорыл землю насквозь — взрыв.
     if (hit.tank || projectile.data.surfaced) {
       game.explodeProjectile(projectile, hit.tank);
       return false;
     }
-    startTunnel(projectile, { maxDive: MAX_DIVE });
+    startTunnel(projectile);
     return true;
   },
   update(game, projectile, dt) {
     if (projectile.mode !== 'tunnel') return false;
+
+    // Продолжаем полёт по дуге: гравитация меняет скорость, направление рытья — вдоль скорости.
+    const pacedDt = dt * UNDERGROUND_PACE;
+    projectile.vy += PHYSICS.gravity * pacedDt;
+    const speed = Math.hypot(projectile.vx, projectile.vy) || 1;
+    projectile.data.dirX = projectile.vx / speed;
+    projectile.data.dirY = projectile.vy / speed;
+
     const status = tunnelStep(game, projectile, dt, {
-      speed: 260,
+      speed: speed * UNDERGROUND_PACE,
       carveRadius: 7,
       carveEvery: 3,
       maxDistance: MAX_TUNNEL,
@@ -39,12 +48,9 @@ export const mole = defineWeapon({
       game.explodeProjectile(projectile, null);
       projectile.alive = false;
     } else if (status === 'exited') {
-      // Вынырнули: дальше обычный полёт в ту же сторону.
-      const { dirX, dirY, speed } = projectile.data;
+      // Вынырнул: дальше обычный полёт с той же скоростью.
       projectile.mode = 'fly';
       projectile.data.surfaced = true;
-      projectile.vx = dirX * speed * EXIT_SPEED;
-      projectile.vy = dirY * speed * EXIT_SPEED;
       projectile.trail = [];
     } else if (status === 'tank' || projectile.data.dug >= MAX_TUNNEL) {
       game.explodeProjectile(projectile, projectile.data.touchedTank ?? null);

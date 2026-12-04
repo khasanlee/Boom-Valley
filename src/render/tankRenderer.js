@@ -18,7 +18,7 @@ const TILT_STEP = 0.15; // наклон корпуса ступеньками �
  *   active — этот танк сейчас ходит; charging — игрок набирает силу;
  *   aimGuide — показывать пунктир прицела (нет у оружия без ствола: телепорт, авиаудар)
  */
-export function drawTank(ctx, tank, { active, charging, aimGuide = true, time }) {
+export function drawTank(ctx, tank, { active, charging, aimGuide = true, ink = OUTLINE_COLOR, time }) {
   const colors = tank.destroyed ? WRECK_COLORS : tank;
   drawBarrel(ctx, tank, colors);
   drawBody(ctx, tank, colors);
@@ -29,7 +29,7 @@ export function drawTank(ctx, tank, { active, charging, aimGuide = true, time })
   }
   if (!active) return;
 
-  if (aimGuide) drawAimGuide(ctx, tank, charging);
+  if (aimGuide) drawAimGuide(ctx, tank, charging, ink);
   if (charging) drawChargeBar(ctx, tank);
   else drawTurnMarker(ctx, tank, time);
 }
@@ -67,7 +67,7 @@ function drawSmoke(ctx, tank, time) {
 }
 
 /** Пунктир от ствола: показывает направление; во время набора силы растёт вместе с ней. */
-function drawAimGuide(ctx, tank, charging) {
+function drawAimGuide(ctx, tank, charging, ink) {
   const tip = tank.barrelTip;
   const a = degToRad(tank.angle);
   const length = charging ? 6 + tank.power * 0.28 : 18;
@@ -76,7 +76,7 @@ function drawAimGuide(ctx, tank, charging) {
 
   ctx.save();
   ctx.globalAlpha = 0.75;
-  ctx.fillStyle = OUTLINE_COLOR;
+  ctx.fillStyle = ink;
   for (let d = 3; d <= length; d += 3) {
     ctx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y - Math.sin(a) * d), 1, 1);
   }

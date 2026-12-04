@@ -1,4 +1,10 @@
 // Генерация рельефа: для каждого столбца x вычисляем высоту поверхности y.
+//
+// Из чего складывается рельеф (всё задаётся в файле карты, поле terrain):
+//   layers   — волны-синусоиды: основа холмов;
+//   features — крупные формы: впадина (depth > 0, вниз) или гора (depth < 0, вверх);
+//   steps    — ступени: рельеф разбивается на ровные площадки (руины);
+//   edgeDrop — обрывы по краям: у краёв земли нет совсем (пропасть).
 
 import { clamp, lerp, smoothstep } from '../core/math.js';
 
@@ -27,6 +33,16 @@ export function generateHeights(width, height, terrain, spawn, rng) {
     heights[x] = y;
   }
 
+  // Крупные формы: колокол заданной ширины в заданном месте (место слегка гуляет).
+  for (const feature of terrain.features ?? []) {
+    const center = (feature.center + rng.range(-0.02, 0.02)) * width;
+    const spread = feature.width * width;
+    const depth = feature.depth * height * rng.range(0.9, 1.1);
+    for (let x = 0; x < width; x++) heights[x] += depth * Math.exp(-(((x - center) / spread) ** 2));
+  }
+
+  if (terrain.steps) applySteps(heights, terrain.steps, rng);
+
   for (const share of spawn) {
     flattenAround(heights, Math.round(share * width), terrain.spawnFlatRadius);
   }
@@ -35,7 +51,30 @@ export function generateHeights(width, height, terrain, spawn, rng) {
   const maxY = height - 40;
   for (let x = 0; x < width; x++) heights[x] = clamp(heights[x], minY, maxY);
 
+  // Обрывы по краям: земли нет (высота = низ мира).
+  if (terrain.edgeDrop) {
+    const edge = Math.round(terrain.edgeDrop * width);
+    for (let x = 0; x < edge; x++) {
+      heights[x] = height;
+      heights[width - 1 - x] = height;
+    }
+  }
+
   return heights;
+}
+
+/** Ступени: ровные площадки шириной ~steps.width, высота округляется до steps.height. */
+function applySteps(heights, { width: stepWidth, height: stepHeight }, rng) {
+  let x = 0;
+  while (x < heights.length) {
+    const w = Math.round(stepWidth * rng.range(0.7, 1.3));
+    const end = Math.min(heights.length, x + w);
+    let sum = 0;
+    for (let i = x; i < end; i++) sum += heights[i];
+    const level = Math.round(sum / (end - x) / stepHeight) * stepHeight;
+    for (let i = x; i < end; i++) heights[i] = level;
+    x = end;
+  }
 }
 
 /** Выравнивает рельеф вокруг точки cx, плавно переходя в окружающие холмы. */

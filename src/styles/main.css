@@ -64,8 +64,12 @@ body {
   border-image-width: 16px;
 }
 
+/* Все кнопки-таблички одного размера: и в шапке, и в меню, и на экране итогов. */
 .wood-btn {
-  padding: 0 10px;
+  width: 176px;
+  height: 58px;
+  padding: 0 4px;
+  white-space: nowrap;
   font: inherit;
   font-size: 19px;
   line-height: 1.2;
@@ -85,13 +89,6 @@ body {
 
 .wood-btn:active {
   transform: translateY(2px);
-}
-
-.wood-btn-big {
-  padding: 2px 22px;
-  font-size: 26px;
-  border-width: 24px;
-  border-image-width: 24px;
 }
 
 /* ─── Верхняя строка ─── */
@@ -705,7 +702,29 @@ body.in-menu .app {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 24px 0;
+  padding: 16px 0;
+}
+
+.menu-columns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 16px;
+}
+
+/* Справа — карты: подпись сверху, карточки на всю ширину */
+.menu-box-maps {
+  width: auto;
+}
+
+.menu-box-maps .menu-row {
+  grid-template-columns: 1fr;
+  row-gap: 6px;
+}
+
+.menu-box-maps .menu-hint {
+  grid-column: 1;
 }
 
 .menu-logo {
@@ -730,14 +749,14 @@ body.in-menu .app {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: min(640px, 92vw);
+  width: 520px;
   padding: 4px 10px;
   text-shadow: var(--pixel-outline);
 }
 
 .menu-row {
   display: grid;
-  grid-template-columns: 150px 1fr;
+  grid-template-columns: 110px 1fr;
   align-items: center;
   column-gap: 12px;
   padding: 6px 0;
@@ -762,6 +781,7 @@ body.in-menu .app {
 /* Вариант — маленькая табличка; выбранный — светлые доски */
 .menu-choice {
   position: relative;
+  min-width: 150px;
   padding: 0 8px;
   font: inherit;
   font-size: 18px;
@@ -818,4 +838,38 @@ body.in-menu .app {
   font-size: 14px;
   color: #9fb8a3;
   text-align: center;
+}
+
+/* Выбор карты: карточки с превью */
+.menu-maps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.menu-choice.menu-map {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 2px 2px;
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.menu-map-thumb {
+  display: block;
+  width: 128px;
+  height: 72px;
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 2px var(--wood-dark);
+}
+
+.menu-map-random {
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  color: var(--wood-text);
+  background: repeating-conic-gradient(#4a3222 0 25%, #3d2a1c 0 50%) 0 0 / 8px 8px;
 }
