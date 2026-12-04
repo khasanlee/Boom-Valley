@@ -7,7 +7,6 @@ const BOMBLET = { radius: 18, damage: 10, look: 'bomblet' };
 export const cluster = defineWeapon({
   id: 'cluster',
   category: CATEGORY.TRICKY,
-  draftWeight: 4,
   explosionRadius: 26, // если попала раньше, чем рассыпалась
   damage: 18,
   update(game, projectile, dt) {

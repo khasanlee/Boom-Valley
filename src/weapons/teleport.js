@@ -9,7 +9,6 @@ const ATTEMPTS = 80;
 export const teleport = defineWeapon({
   id: 'teleport',
   category: CATEGORY.SKILL,
-  draftWeight: 3,
   explosionRadius: 0,
   damage: 0,
   instant: true,

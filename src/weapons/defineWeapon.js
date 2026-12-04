@@ -32,7 +32,8 @@ export function defineWeapon(def) {
     explosionRadius: 30, // радиус воронки, px
     damage: 30, // урон при прямом попадании
     look: 'ball', // как выглядит снаряд (см. render/effectsRenderer.js)
-    draftWeight: 1, // как часто встречается в драфте и случайном наборе
+    gravityScale: 1, // доля гравитации (0 — летит по прямой)
+    windScale: 1, // доля ветра (0 — ветер не действует)
     instant: false, // true — срабатывает сразу по нажатию, без набора силы
     targeting: 'aim', // 'aim' — ствол и сила; 'point' — клик по точке на карте
     impact: defaultImpact,

@@ -22,12 +22,13 @@ export function traceSegment(from, to, { terrain, tanks, ignoreTank = null }) {
   return null;
 }
 
-/** Улетел ли снаряд за пределы карты (сверху — можно, он ещё упадёт). */
+/** Улетел ли снаряд за пределы карты. Сверху — можно (он ещё упадёт), но не бесконечно высоко. */
 export function isOutOfWorld(projectile, world) {
   const margin = 60;
   return (
     projectile.x < -margin ||
     projectile.x > world.width + margin ||
-    projectile.y > world.height + margin
+    projectile.y > world.height + margin ||
+    projectile.y < -world.height * 1.6 // так высоко обычный снаряд не взлетает — значит, ракета ушла в небо
   );
 }

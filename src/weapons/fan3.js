@@ -5,8 +5,7 @@ const SPREAD = [-6, 0, 6]; // отклонение от угла ствола, �
 
 export const fan3 = defineWeapon({
   id: 'fan3',
-  category: CATEGORY.BASIC,
-  draftWeight: 6,
+  category: CATEGORY.TRICKY,
   explosionRadius: 22,
   damage: 16,
   look: 'small',

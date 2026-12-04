@@ -1,0 +1,123 @@
+// Главное меню: соперник, режим победы, как получить оружие, карта. «Начать игру» / «Продолжить».
+// Каждая настройка — строка с вариантами-табличками; под строкой — пояснение к выбранному варианту.
+
+import { getLanguage, onLanguageChange, setLanguage, t } from '../i18n/i18n.js';
+import { WEAPON_MODE, WIN_MODE } from '../game/rules.js';
+import { MAPS } from '../maps/index.js';
+import { OPPONENT } from '../settings.js';
+
+/** Строки меню. disabled — вариант пока недоступен (бот появится на этапе 6). */
+const ROWS = [
+  {
+    key: 'opponent',
+    labelKey: 'menu.opponent',
+    choices: [
+      { value: OPPONENT.PLAYER, textKey: 'menu.opponent.player', hintKey: 'menu.opponent.player.hint' },
+      { value: OPPONENT.BOT, textKey: 'menu.opponent.bot', hintKey: 'menu.opponent.bot.hint', disabled: true },
+    ],
+  },
+  {
+    key: 'mode',
+    labelKey: 'menu.mode',
+    choices: [
+      { value: WIN_MODE.SCORE, textKey: 'mode.score', hintKey: 'menu.mode.score.hint' },
+      { value: WIN_MODE.HP, textKey: 'mode.hp', hintKey: 'menu.mode.hp.hint' },
+    ],
+  },
+  {
+    key: 'weaponMode',
+    labelKey: 'menu.weapons',
+    choices: [
+      { value: WEAPON_MODE.DRAFT, textKey: 'weaponMode.draft', hintKey: 'menu.weapons.draft.hint' },
+      { value: WEAPON_MODE.RANDOM, textKey: 'weaponMode.random', hintKey: 'menu.weapons.random.hint' },
+    ],
+  },
+  {
+    key: 'mapId',
+    labelKey: 'menu.map',
+    choices: MAPS.map((map) => ({ value: map.id, textKey: map.nameKey, hintKey: 'menu.map.more' })),
+  },
+];
+
+export class MainMenu {
+  /**
+   * @param {HTMLElement} root элемент меню
+   * @param {{settings: object, onStart: () => void, onContinue: () => void,
+   *          canContinue: () => boolean, onChange: () => void}} handlers
+   */
+  constructor(root, { settings, onStart, onContinue, canContinue, onChange }) {
+    this.root = root;
+    this.settings = settings;
+    this.canContinue = canContinue;
+    this.onChange = onChange;
+    this.visible = false;
+
+    root.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button || button.disabled) return;
+      button.blur();
+      if (button.dataset.setting) {
+        settings[button.dataset.setting] = button.dataset.value;
+        this.onChange();
+        this.render();
+      } else if (button.dataset.menu === 'start') {
+        onStart();
+      } else if (button.dataset.menu === 'continue') {
+        onContinue();
+      } else if (button.dataset.menu === 'language') {
+        setLanguage(getLanguage() === 'ru' ? 'en' : 'ru');
+      }
+    });
+
+    onLanguageChange(() => this.render());
+  }
+
+  show() {
+    this.visible = true;
+    document.body.classList.add('in-menu');
+    this.root.hidden = false;
+    this.render();
+  }
+
+  hide() {
+    this.visible = false;
+    document.body.classList.remove('in-menu');
+    this.root.hidden = true;
+  }
+
+  render() {
+    if (!this.visible) return;
+    const rows = ROWS.map((row) => {
+      const selected = row.choices.find((c) => c.value === this.settings[row.key]) ?? row.choices[0];
+      const buttons = row.choices
+        .map(
+          (choice) => `
+            <button class="menu-choice ${choice === selected ? 'is-selected' : ''}"
+              data-setting="${row.key}" data-value="${choice.value}" ${choice.disabled ? 'disabled' : ''}>
+              ${t(choice.textKey)}${choice.disabled ? `<span class="menu-soon">${t('menu.soon')}</span>` : ''}
+            </button>`,
+        )
+        .join('');
+      return `
+        <div class="menu-row">
+          <span class="menu-label">${t(row.labelKey)}</span>
+          <div class="menu-choices">${buttons}</div>
+          <p class="menu-hint">${t(selected.hintKey)}</p>
+        </div>`;
+    }).join('');
+
+    this.root.innerHTML = `
+      <div class="menu-inner">
+        <h1 class="menu-logo">Boom Valley</h1>
+        <p class="menu-tagline">${t('menu.tagline')}</p>
+        <div class="wood menu-box">${rows}</div>
+        <div class="menu-actions">
+          ${this.canContinue() ? `<button class="wood-btn" data-menu="continue">${t('menu.continue')}</button>` : ''}
+          <button class="wood-btn wood-btn-big" data-menu="start">${t('menu.start')}</button>
+          <button class="wood-btn" data-menu="language">${getLanguage() === 'ru' ? 'EN' : 'RU'}</button>
+        </div>
+        <p class="menu-keys">${t('menu.keys')}</p>
+      </div>
+    `;
+  }
+}

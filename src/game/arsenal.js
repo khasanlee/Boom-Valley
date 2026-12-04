@@ -1,54 +1,50 @@
-// Наборы оружия: пул для драфта и случайный сбалансированный набор.
+// Наборы оружия. Видов оружия ровно на двоих (2 × 12 = 24), и в каждой партии каждое
+// встречается один раз — поэтому каждый ход стреляешь чем-то новым.
+//   Драфт: все 24 карточки лежат в общем пуле, игроки разбирают их по очереди.
+//   Случайно: 24 вида делятся пополам, по категориям поровну.
 
 import { RULES } from '../config.js';
-import { CATEGORY } from '../weapons/defineWeapon.js';
+import { CATEGORY, CATEGORY_ORDER } from '../weapons/defineWeapon.js';
 import { WEAPON_LIST, sortWeapons } from '../weapons/index.js';
 
-const POWER_IN_POOL = 2; // мощного оружия в пуле драфта — ровно столько, все разные: за них идёт борьба
-const MIN_BASIC_IN_POOL = 8; // базового — не меньше
-const MIN_BASIC_IN_RANDOM = 4; // в случайном наборе базового — не меньше
-
-/** Случайное оружие с учётом draftWeight (чем больше вес, тем чаще выпадает). */
-function weightedPick(rng, list) {
-  const total = list.reduce((sum, weapon) => sum + weapon.draftWeight, 0);
-  let roll = rng.next() * total;
-  for (const weapon of list) {
-    roll -= weapon.draftWeight;
-    if (roll <= 0) return weapon;
-  }
-  return list[list.length - 1];
-}
-
 const isPower = (weapon) => weapon.category === CATEGORY.POWER;
-const isBasic = (weapon) => weapon.category === CATEGORY.BASIC;
 
-/** Несколько разных мощных видов оружия, каждый — с равным шансом. */
-function pickDistinctPower(rng, count) {
-  const left = WEAPON_LIST.filter(isPower);
-  const picked = [];
-  while (picked.length < count && left.length > 0) picked.push(left.splice(rng.int(0, left.length - 1), 1)[0]);
-  return picked;
+/** Пул карточек для драфта: всё оружие, каждое по одному разу. */
+export function createDraftPool() {
+  return sortWeapons(WEAPON_LIST);
 }
 
-/** Всё, кроме мощного, — им добирается набор по весам. */
-const ordinary = () => WEAPON_LIST.filter((w) => !isPower(w));
-
-/** Пул карточек для драфта: ровно два разных мощных, базового достаточно, повторы возможны. */
-export function createDraftPool(rng, size = RULES.draftPoolSize) {
-  const basic = WEAPON_LIST.filter(isBasic);
-  const pool = pickDistinctPower(rng, POWER_IN_POOL);
-  for (let i = 0; i < MIN_BASIC_IN_POOL; i++) pool.push(weightedPick(rng, basic));
-  while (pool.length < size) pool.push(weightedPick(rng, ordinary()));
-  return sortWeapons(pool);
+/** Перемешать список (Фишер — Йетс), не меняя исходный. */
+function shuffle(rng, list) {
+  const result = [...list];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 }
 
-/** Случайный набор одному игроку: несколько базовых, ровно одно мощное (поровну у обоих), остальное любое. */
-export function createRandomArsenal(rng, size = RULES.weaponsPerPlayer) {
-  const basic = WEAPON_LIST.filter(isBasic);
-  const arsenal = pickDistinctPower(rng, RULES.maxPowerPerPlayer);
-  for (let i = 0; i < MIN_BASIC_IN_RANDOM; i++) arsenal.push(weightedPick(rng, basic));
-  while (arsenal.length < size) arsenal.push(weightedPick(rng, ordinary()));
-  return sortWeapons(arsenal);
+/**
+ * Случайно разделить всё оружие между игроками.
+ * Каждую карту получает тот, у кого сейчас меньше оружия (при равенстве — у кого меньше
+ * этой категории, затем случайно). Так у обоих по 12 и категории поделены почти поровну.
+ * @returns {Array<Array<object>>} набор для каждого игрока
+ */
+export function dealRandomArsenals(rng, players = 2) {
+  const hands = Array.from({ length: players }, () => []);
+  for (const category of CATEGORY_ORDER) {
+    const weapons = shuffle(rng, WEAPON_LIST.filter((w) => w.category === category));
+    const ofCategory = hands.map(() => 0);
+    for (const weapon of weapons) {
+      const order = shuffle(rng, hands.map((_, i) => i)).sort(
+        (a, b) => hands[a].length - hands[b].length || ofCategory[a] - ofCategory[b],
+      );
+      const target = order[0];
+      hands[target].push(weapon);
+      ofCategory[target] += 1;
+    }
+  }
+  return hands.map((hand) => sortWeapons(hand));
 }
 
 /** Сгруппировать одинаковое оружие: [{ weapon, count }] — для списков в интерфейсе. */

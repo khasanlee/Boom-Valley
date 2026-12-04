@@ -8,7 +8,6 @@ const METEOR = { radius: 26, damage: 15, look: 'meteor' };
 export const meteors = defineWeapon({
   id: 'meteors',
   category: CATEGORY.POWER,
-  draftWeight: 2,
   explosionRadius: 16, // первый, «сигнальный» взрыв
   damage: 8,
   look: 'meteor',

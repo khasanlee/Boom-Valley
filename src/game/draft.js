@@ -18,7 +18,7 @@ export class Draft {
     this.tanks = tanks;
     this.perPlayer = RULES.weaponsPerPlayer;
     // Карточка: { uid, weapon, takenBy } — takenBy = танк, который её взял.
-    this.pool = createDraftPool(rng).map((weapon, uid) => ({ uid, weapon, takenBy: null }));
+    this.pool = createDraftPool().map((weapon, uid) => ({ uid, weapon, takenBy: null }));
     this.picks = new Map(tanks.map((tank) => [tank, []]));
 
     this.firstPicker = rng.pick(tanks);
@@ -44,7 +44,10 @@ export class Draft {
   /** Может ли игрок взять эту карточку. */
   canPick(card, tank = this.current) {
     if (this.phase !== DRAFT_PHASE.PICKING || card.takenBy) return false;
-    if (card.weapon.category === CATEGORY.POWER && !canHaveMorePower(this.picksOf(tank))) return false;
+    if (card.weapon.category === CATEGORY.POWER && !canHaveMorePower(this.picksOf(tank))) {
+      // Лимит мощного снимается, только если больше брать нечего (иначе драфт застрянет).
+      return this.pool.every((c) => c.takenBy || c.weapon.category === CATEGORY.POWER);
+    }
     return true;
   }
 

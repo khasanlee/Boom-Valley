@@ -7,7 +7,6 @@ const INTERVAL = 0.07; // пауза между пулями, сек
 export const machineGun = defineWeapon({
   id: 'machineGun',
   category: CATEGORY.TRICKY,
-  draftWeight: 4,
   explosionRadius: 10,
   damage: 5,
   look: 'bullet',

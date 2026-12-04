@@ -4,7 +4,7 @@
 
 import { OUTLINE_COLOR } from '../config.js';
 import { easeOutCubic } from '../core/math.js';
-import { pixelCircle, pixelRect, pixelRing, toPx } from './pixel.js';
+import { pixelCircle, pixelLine, pixelRect, pixelRing, toPx } from './pixel.js';
 import { drawPixelText } from './pixelFont.js';
 
 const CREAM = '#f8f8f1';
@@ -19,7 +19,12 @@ const TRAIL_COLORS = {
   lava: '#ef9a5c',
   homing: '#b48ce0',
   nuke: '#c5d3cc',
+  bomb: '#c5d3cc',
+  rocket: '#ef9a5c',
+  spark: '#f6d58e',
 };
+
+const SPARK_COLORS = ['#e8625a', '#f6d58e', '#7fd3e0', '#b48ce0', '#82b089'];
 
 // Как рисовать каждый вид снаряда. x, y — пиксели холста.
 const LOOKS = {
@@ -64,6 +69,30 @@ const LOOKS = {
     drawBall(ctx, x, y, 3, '#4a3222', '#a5806a');
     pixelRect(ctx, x - 2, y - 3, 3, 1, '#ef9a5c'); // раскалённый край сверху
     pixelRect(ctx, x - 3, y - 2, 1, 2, '#f6d58e');
+  },
+  bomb: (ctx, x, y) => {
+    pixelRect(ctx, x - 2, y - 4, 5, 2, OUTLINE_COLOR); // стабилизатор
+    pixelRect(ctx, x - 1, y - 3, 3, 6, OUTLINE_COLOR);
+    pixelRect(ctx, x - 2, y - 2, 5, 4, OUTLINE_COLOR);
+    pixelRect(ctx, x - 1, y - 2, 1, 2, '#8d9993');
+  },
+  rocket: (ctx, x, y, projectile) => {
+    // Корпус вытянут по направлению полёта, сзади — пламя.
+    const speed = Math.hypot(projectile.vx, projectile.vy) || 1;
+    const dx = projectile.vx / speed;
+    const dy = projectile.vy / speed;
+    pixelLine(ctx, x - dx * 5, y - dy * 5, x, y, OUTLINE_COLOR, 3);
+    pixelLine(ctx, x - dx * 4, y - dy * 4, x - dx, y - dy, '#c5d3cc', 1);
+    pixelRect(ctx, x - dx * 7, y - dy * 7, 2, 2, (projectile.age * 20) % 2 < 1 ? '#f6d58e' : '#ef9a5c');
+  },
+  spark: (ctx, x, y, projectile) => {
+    const color = SPARK_COLORS[(projectile.data.hue ?? 1) % SPARK_COLORS.length];
+    pixelRect(ctx, x - 1, y - 1, 3, 3, OUTLINE_COLOR);
+    pixelRect(ctx, x, y, 1, 1, color);
+    if ((projectile.age * 16) % 2 < 1) {
+      pixelRect(ctx, x - 2, y, 1, 1, color);
+      pixelRect(ctx, x + 2, y, 1, 1, color);
+    }
   },
   nuke: (ctx, x, y) => {
     // Бомба носом вниз: корпус, стабилизаторы сверху.
@@ -122,6 +151,7 @@ export function drawExplosion(ctx, explosion) {
   if (explosion.style === 'blast') drawBlast(ctx, x, y, radius, t);
   else if (explosion.style === 'dust') drawDust(ctx, x, y, radius, t);
   else if (explosion.style === 'teleport') drawTeleport(ctx, x, y, radius, t);
+  else if (explosion.style === 'wave') drawWave(ctx, x, y, radius, t);
 
   ctx.save();
   for (const p of explosion.particles) {
@@ -169,6 +199,15 @@ function drawTeleport(ctx, x, y, radius, t) {
     const r = radius * (0.3 + easeOutCubic(t) * (0.6 + i * 0.35));
     pixelRing(ctx, x, y, r, TELEPORT_COLORS[i % 2]);
   }
+  ctx.restore();
+}
+
+/** Ударная волна: два светлых кольца быстро расходятся. */
+function drawWave(ctx, x, y, radius, t) {
+  ctx.save();
+  ctx.globalAlpha = 1 - t;
+  pixelRing(ctx, x, y, radius * (0.3 + easeOutCubic(t) * 1.1), CREAM);
+  pixelRing(ctx, x, y, radius * (0.2 + easeOutCubic(t) * 0.8), '#c5d3cc');
   ctx.restore();
 }
 

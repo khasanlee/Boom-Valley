@@ -1,11 +1,10 @@
-// «Катушка» — после падения катится вниз по склону и взрывается.
+// «Каток» — после падения катится вниз по склону и взрывается.
 import { CATEGORY, defineWeapon } from './defineWeapon.js';
 import { rollStep, startRolling } from './helpers/rolling.js';
 
 export const roller = defineWeapon({
   id: 'roller',
   category: CATEGORY.TRICKY,
-  draftWeight: 5,
   explosionRadius: 34,
   damage: 32,
   impact(game, projectile, hit) {

@@ -107,6 +107,17 @@ export class Terrain {
     this.redraw(x0 - 3, x1 + 3);
   }
 
+  /** Насыпать прямоугольник земли (Стена). x, y — левый верхний угол. */
+  addRect(x, y, w, h) {
+    const { width, height, mask } = this;
+    const x0 = Math.max(0, Math.floor(x));
+    const x1 = Math.min(width - 1, Math.ceil(x + w) - 1);
+    const y0 = Math.max(0, Math.floor(y));
+    const y1 = Math.min(height - 1, Math.ceil(y + h) - 1);
+    for (let yy = y0; yy <= y1; yy++) mask.fill(1, yy * width + x0, yy * width + x1 + 1);
+    this.redraw(x0 - 3, x1 + 3);
+  }
+
   /** Перерисовать столбцы от x0 до x1 включительно. */
   redraw(x0 = 0, x1 = this.width - 1) {
     x0 = Math.max(0, x0);
@@ -133,9 +144,10 @@ export class Terrain {
       const depth = y - grassTop;
       if (this.isEdge(x, y)) {
         pixels[i] = colors.outline;
-      } else if (depth < GRASS_LIGHT_DEPTH) {
+      } else if (depth >= 0 && depth < GRASS_LIGHT_DEPTH) {
+        // depth < 0 — земля выше исходной травы (Насыпь, Стена): там голый грунт.
         pixels[i] = colors.grassLight;
-      } else if (depth < grassDepth) {
+      } else if (depth >= 0 && depth < grassDepth) {
         pixels[i] = colors.grass;
       } else {
         const by = y >> 1;

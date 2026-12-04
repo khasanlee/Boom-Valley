@@ -6,12 +6,13 @@ import { WIN_MODE } from '../game/rules.js';
 export class GameOverScreen {
   /**
    * @param {HTMLElement} overlay затемнение поверх поля, внутри него рисуется карточка
-   * @param {{getGame: () => import('../game/game.js').Game, onPlayAgain: () => void}} handlers
+   * @param {{getGame: () => import('../game/game.js').Game, onPlayAgain: () => void, onMenu: () => void}} handlers
    */
-  constructor(overlay, { getGame, onPlayAgain }) {
+  constructor(overlay, { getGame, onPlayAgain, onMenu }) {
     this.overlay = overlay;
     this.getGame = getGame;
     this.onPlayAgain = onPlayAgain;
+    this.onMenu = onMenu;
     this.shownFor = null; // для какой партии экран уже показан
 
     onLanguageChange(() => {
@@ -61,13 +62,18 @@ export class GameOverScreen {
           <thead><tr><th></th>${head}</tr></thead>
           <tbody>${body}</tbody>
         </table>
-        <button class="wood-btn wood-btn-big" data-action="again">${t('result.again')}</button>
+        <div class="result-actions">
+          <button class="wood-btn" data-action="menu">${t('hud.menu')}</button>
+          <button class="wood-btn wood-btn-big" data-action="again">${t('result.again')}</button>
+        </div>
       </div>
     `;
-    const again = this.overlay.querySelector('[data-action="again"]');
-    again.addEventListener('click', () => {
-      again.blur();
-      this.onPlayAgain();
-    });
+    const actions = { again: this.onPlayAgain, menu: this.onMenu };
+    for (const button of this.overlay.querySelectorAll('[data-action]')) {
+      button.addEventListener('click', () => {
+        button.blur();
+        actions[button.dataset.action]();
+      });
+    }
   }
 }

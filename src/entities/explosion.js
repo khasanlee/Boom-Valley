@@ -1,11 +1,13 @@
 // Взрыв и похожие эффекты: анимация и разлетающиеся частицы.
 // На игру не влияет — только картинка. Воронку в земле вырезает игра в момент взрыва.
 //
-// style: 'blast' — огненный взрыв; 'dust' — облако земли (Насыпь); 'teleport' — вспышка телепорта.
+// style: 'blast' — огненный взрыв; 'dust' — облако земли (Насыпь); 'teleport' — вспышка телепорта;
+//        'wave' — кольцо ударной волны.
 
 const PARTICLE_GRAVITY = 500;
 const FIRE_COLORS = ['#f6d58e', '#ef9a5c', '#e8625a'];
 const TELEPORT_COLORS = ['#7fd3e0', '#b48ce0', '#f8f8f1'];
+const WAVE_COLORS = ['#f8f8f1', '#c5d3cc'];
 
 export class Explosion {
   constructor({ x, y, radius, dirtColors, style = 'blast' }) {
@@ -20,6 +22,7 @@ export class Explosion {
       blast: [FIRE_COLORS, dirtColors],
       dust: [dirtColors, dirtColors],
       teleport: [TELEPORT_COLORS, TELEPORT_COLORS],
+      wave: [WAVE_COLORS, dirtColors],
     };
     this.particles = createParticles(x, y, radius, ...colors[style]);
   }

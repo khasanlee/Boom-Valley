@@ -1,4 +1,4 @@
-// «Прыгун» — отскакивает от земли 3 раза, взрываясь на каждом отскоке.
+// «Мячик» — отскакивает от земли 3 раза, взрываясь на каждом отскоке.
 import { CATEGORY, defineWeapon } from './defineWeapon.js';
 
 const BOUNCES = 3;
@@ -7,7 +7,6 @@ const SMALL_BLAST = { radius: 18, damage: 10 };
 export const bouncer = defineWeapon({
   id: 'bouncer',
   category: CATEGORY.TRICKY,
-  draftWeight: 5,
   explosionRadius: 28, // последний, самый сильный взрыв
   damage: 24,
   impact(game, projectile, hit) {

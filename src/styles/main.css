@@ -98,7 +98,7 @@ body {
 
 .topbar {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 16px;
 }
@@ -128,40 +128,6 @@ body {
 .map-name {
   font-size: 17px;
   color: #9fb8a3;
-}
-
-/* Режимы — по две надписи на табличке */
-.topbar-center {
-  display: flex;
-  gap: 10px;
-}
-
-.nav {
-  display: flex;
-  gap: 18px;
-  padding: 0 6px;
-}
-
-.nav-link {
-  padding: 0;
-  font: inherit;
-  font-size: 19px;
-  line-height: 1.2;
-  color: var(--wood-text-dim);
-  text-shadow: var(--pixel-outline);
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.nav-link:hover {
-  color: var(--wood-text);
-}
-
-.nav-link.is-selected {
-  color: #ffe9a8;
-  text-decoration: underline 3px var(--leaf);
-  text-underline-offset: 6px;
 }
 
 .topbar-actions {
@@ -713,4 +679,143 @@ body.is-drafting .scoreboard {
 
 .draft-pick-slot {
   background: rgba(42, 22, 12, 0.3);
+}
+
+/* ─── Итоги: кнопки ─── */
+
+.result-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+
+/* ─── Главное меню ─── */
+
+body.in-menu .app {
+  display: none;
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+.menu-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 0;
+}
+
+.menu-logo {
+  margin: 0;
+  font-size: 72px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--wood-text);
+  text-shadow:
+    4px 0 0 var(--wood-dark), -4px 0 0 var(--wood-dark), 0 4px 0 var(--wood-dark), 0 -4px 0 var(--wood-dark),
+    4px 4px 0 var(--wood-dark), -4px 4px 0 var(--wood-dark), 4px -4px 0 var(--wood-dark),
+    -4px -4px 0 var(--wood-dark), 0 8px 0 var(--wood-dark);
+}
+
+.menu-tagline {
+  margin: 4px 0 10px;
+  font-size: 18px;
+  color: #9fb8a3;
+}
+
+.menu-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(640px, 92vw);
+  padding: 4px 10px;
+  text-shadow: var(--pixel-outline);
+}
+
+.menu-row {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  align-items: center;
+  column-gap: 12px;
+  padding: 6px 0;
+  border-bottom: 2px dashed #6a4529;
+}
+
+.menu-row:last-child {
+  border-bottom: none;
+}
+
+.menu-label {
+  font-size: 19px;
+  color: var(--wood-text-dim);
+}
+
+.menu-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Вариант — маленькая табличка; выбранный — светлые доски */
+.menu-choice {
+  position: relative;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--wood-text-dim);
+  text-shadow: var(--pixel-outline);
+  background: none;
+  border: 14px solid transparent;
+  border-image: var(--wood) 8 fill / 14px round;
+  image-rendering: pixelated;
+  filter: brightness(0.75) saturate(0.8);
+  cursor: pointer;
+}
+
+.menu-choice:hover:not(:disabled) {
+  color: var(--wood-text);
+  filter: none;
+}
+
+.menu-choice.is-selected {
+  color: #ffe9a8;
+  border-image-source: var(--wood-active);
+  filter: none;
+}
+
+.menu-choice:disabled {
+  cursor: default;
+  filter: brightness(0.55) saturate(0.5);
+}
+
+.menu-soon {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--leaf);
+}
+
+.menu-hint {
+  grid-column: 2;
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--wood-text);
+}
+
+.menu-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.menu-keys {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #9fb8a3;
+  text-align: center;
 }

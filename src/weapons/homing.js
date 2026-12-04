@@ -1,4 +1,4 @@
-// «Самонаводка» — на спуске слегка доворачивает к ближайшему сопернику.
+// «Самонавод» — на спуске слегка доворачивает к ближайшему сопернику.
 import { CATEGORY, defineWeapon } from './defineWeapon.js';
 
 const STEER = 260; // максимальное боковое ускорение, px/s²
@@ -7,7 +7,6 @@ const MAX_SPEED_X = 420;
 export const homing = defineWeapon({
   id: 'homing',
   category: CATEGORY.TRICKY,
-  draftWeight: 4,
   explosionRadius: 26,
   damage: 26,
   look: 'homing',

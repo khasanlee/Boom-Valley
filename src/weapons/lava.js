@@ -9,7 +9,6 @@ const BLOB_LIFETIME = 3; // сколько секунд лава живёт, с�
 export const lava = defineWeapon({
   id: 'lava',
   category: CATEGORY.TERRAIN,
-  draftWeight: 3,
   explosionRadius: 16,
   damage: 6,
   look: 'lava',

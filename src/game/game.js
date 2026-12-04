@@ -9,7 +9,7 @@
 //   resolving — взрывы отыгрываются, танки падают; затем ход переходит к сопернику;
 //   gameOver  — партия закончена, показываются итоги.
 
-import { CHARGE, MOVE, PHYSICS, PLAYERS, RULES, TANK, TIMING, WORLD } from '../config.js';
+import { CHARGE, EXPLOSION, MOVE, PHYSICS, PLAYERS, RULES, TANK, TIMING, WORLD } from '../config.js';
 import { degToRad } from '../core/math.js';
 import { Explosion } from '../entities/explosion.js';
 import { FloatingText } from '../entities/floatingText.js';
@@ -18,7 +18,7 @@ import { Tank } from '../entities/tank.js';
 import { Terrain } from '../world/terrain.js';
 import { generateHeights } from '../world/terrainGenerator.js';
 import { Wind } from '../world/wind.js';
-import { createRandomArsenal } from './arsenal.js';
+import { dealRandomArsenals } from './arsenal.js';
 import { isOutOfWorld, traceSegment } from './collision.js';
 import { Draft } from './draft.js';
 import { WEAPON_MODE, WIN_MODE, decideResult, explosionDamage, fallDamage } from './rules.js';
@@ -84,7 +84,8 @@ export class Game {
       this.state = GAME_STATE.DRAFT;
     } else {
       this.draft = null;
-      for (const tank of this.tanks) tank.setArsenal(createRandomArsenal(rng));
+      const hands = dealRandomArsenals(rng, this.tanks.length);
+      this.tanks.forEach((tank, i) => tank.setArsenal(hands[i]));
       this.currentIndex = rng.int(0, this.tanks.length - 1);
       this.state = GAME_STATE.AIMING;
     }
@@ -209,11 +210,12 @@ export class Game {
     });
   }
 
-  /** Взрыв: воронка в земле, анимация и урон по танкам. */
+  /** Взрыв: воронка в земле (чуть шире радиуса урона), анимация и урон по танкам. */
   explode(x, y, { radius, damage, attacker, directTank = null }) {
     if (radius <= 0) return;
-    this.terrain.carveCircle(x, y, radius);
-    this.spawnEffect(x, y, radius, 'blast');
+    const craterRadius = radius * EXPLOSION.carveScale;
+    this.terrain.carveCircle(x, y, craterRadius);
+    this.spawnEffect(x, y, craterRadius, 'blast');
 
     for (const tank of this.tanks) {
       const amount = explosionDamage({ tank, x, y, radius, damage, direct: tank === directTank });
@@ -414,7 +416,8 @@ export class Game {
       // Своё движение оружия (качение, рытьё, рассыпание…). true — обычный полёт не нужен.
       if (projectile.weapon.update?.(this, projectile, dt)) continue;
 
-      const from = projectile.step(dt, PHYSICS.gravity, this.wind.accel);
+      const { gravityScale, windScale } = projectile.weapon;
+      const from = projectile.step(dt, PHYSICS.gravity * gravityScale, this.wind.accel * windScale);
       const ignoreTank = projectile.age < PHYSICS.ownerSafeTime ? projectile.owner : null;
       const hit = traceSegment(from, projectile, {
         terrain: this.terrain,

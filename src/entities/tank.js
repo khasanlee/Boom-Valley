@@ -21,6 +21,7 @@ export class Tank {
     this.vy = 0; // скорость падения
     this.tilt = 0; // наклон корпуса по склону, радианы
     this.falling = false;
+    this.jumping = false; // летит в прыжке — падением управляет прыжок, а не update()
 
     this.angle = angle;
     this.power = power;
@@ -98,18 +99,17 @@ export class Tank {
     return (px - x) ** 2 + (py - y) ** 2 <= TANK.hitRadius ** 2;
   }
 
+  /** Угол в градусах, приводится к 0–360. */
   setAngle(value) {
-    this.angle = clamp(value, TANK.minAngle, TANK.maxAngle);
+    this.angle = ((value % 360) + 360) % 360;
   }
 
-  /** Навести ствол на точку (курсор мыши). Ниже горизонта ствол не опускается. */
+  /** Навести ствол на точку (курсор мыши) — в любую сторону, хоть вниз. */
   aimAt(x, y) {
     const pivot = this.pivot;
     const dx = x - pivot.x;
     const dy = pivot.y - y; // в canvas y растёт вниз, поэтому разворачиваем
-    let degrees = (Math.atan2(dy, dx) * 180) / Math.PI;
-    if (degrees < 0) degrees = dx >= 0 ? TANK.minAngle : TANK.maxAngle;
-    this.setAngle(degrees);
+    this.setAngle((Math.atan2(dy, dx) * 180) / Math.PI);
   }
 
   setPower(value) {
@@ -121,6 +121,7 @@ export class Tank {
     this.y = terrain.surfaceY(this.x, 0);
     this.vy = 0;
     this.falling = false;
+    this.jumping = false; // летит в прыжке — падением управляет прыжок, а не update()
     this.updateTilt(terrain);
   }
 
@@ -138,10 +139,12 @@ export class Tank {
    * @returns {number} высота падения в пикселях в момент приземления, иначе 0
    */
   update(dt, terrain) {
+    if (this.jumping) return 0;
     let landedFrom = 0;
     if (this.isSupported(terrain)) {
       this.vy = 0;
       this.falling = false;
+    this.jumping = false; // летит в прыжке — падением управляет прыжок, а не update()
     } else {
       if (!this.falling) this.fallStartY = this.y;
       // Падаем по одному пикселю, чтобы не провалиться сквозь тонкий слой земли.
@@ -155,6 +158,7 @@ export class Tank {
         if (this.isSupported(terrain)) {
           this.vy = 0;
           this.falling = false;
+    this.jumping = false; // летит в прыжке — падением управляет прыжок, а не update()
           landedFrom = this.y - this.fallStartY;
           break;
         }

@@ -6,16 +6,15 @@ import { CATEGORY, defineWeapon } from './defineWeapon.js';
 export const airstrike = defineWeapon({
   id: 'airstrike',
   category: CATEGORY.POWER,
-  draftWeight: 1,
-  explosionRadius: 110,
-  damage: 60,
+  explosionRadius: 90,
+  damage: 42,
   look: 'nuke',
   instant: true,
   targeting: 'point',
   fire(game, tank, { targetX }) {
     game.addActor(
       new Plane({
-        targetX,
+        drops: [targetX],
         worldWidth: game.terrain.width,
         onDrop: (x, y) => {
           game.spawnProjectile({ x, y, vx: 0, vy: 30, owner: tank, weapon: this });
