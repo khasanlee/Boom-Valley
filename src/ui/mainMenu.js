@@ -131,7 +131,6 @@ export class MainMenu {
     this.root.innerHTML = `
       <div class="menu-inner">
         <h1 class="menu-logo">Boom Valley</h1>
-        <p class="menu-tagline">${t('menu.tagline')}</p>
         <div class="menu-columns">
           <div class="wood menu-box">${settingsHtml}</div>
           <div class="wood menu-box menu-box-maps">${mapsHtml}</div>
@@ -142,7 +141,6 @@ export class MainMenu {
           <button class="wood-btn" data-menu="help">${t('menu.help')}</button>
           <button class="wood-btn" data-menu="settings">${t('menu.settings')}</button>
         </div>
-        <p class="menu-keys">${t('menu.keys')}</p>
       </div>
     `;
   }

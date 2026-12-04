@@ -24,6 +24,7 @@ import { Scoreboard } from './ui/scoreboard.js';
 import { installWoodArt } from './ui/art/woodArt.js';
 import { HelpScreen } from './ui/helpScreen.js';
 import { MainMenu } from './ui/mainMenu.js';
+import { MenuScene } from './ui/art/menuScene.js';
 import { Screens } from './ui/screens.js';
 import { SettingsScreen } from './ui/settingsScreen.js';
 import { Topbar } from './ui/topbar.js';
@@ -85,7 +86,7 @@ const screens = new Screens({
     onChange: save,
     onBack: () => screens.show('menu'),
   }),
-});
+}, new MenuScene(document.getElementById('menu-scene')));
 const openMenu = () => {
   input.clearPressed();
   pointer.clearPressed();

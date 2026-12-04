@@ -693,6 +693,24 @@ body.in-menu .app {
   display: none;
 }
 
+/* Ночная долина за меню: на весь экран, крупные пиксели, под табличками */
+.menu-scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  image-rendering: pixelated;
+}
+
+body:not(.in-menu) .menu-scene {
+  display: none;
+}
+
+.menu {
+  position: relative;
+  z-index: 1;
+}
+
 .menu[hidden] {
   display: none;
 }
@@ -728,22 +746,43 @@ body.in-menu .app {
 }
 
 .menu-logo {
-  margin: 0;
-  font-size: 62px;
+  position: relative;
+  margin: 34px 0 6px;
+  padding: 0 30px 4px;
+  font-size: 54px;
   font-weight: 400;
-  line-height: 1;
-  color: var(--wood-text);
+  line-height: 1.1;
+  color: #ffe9a8;
+  /* Вывеска: доска из тех же пиксельных досок, что и кнопки */
+  border: 18px solid transparent;
+  border-image: var(--wood-active) 8 fill / 18px round;
+  image-rendering: pixelated;
   text-shadow:
-    4px 0 0 var(--wood-dark), -4px 0 0 var(--wood-dark), 0 4px 0 var(--wood-dark), 0 -4px 0 var(--wood-dark),
-    4px 4px 0 var(--wood-dark), -4px 4px 0 var(--wood-dark), 4px -4px 0 var(--wood-dark),
-    -4px -4px 0 var(--wood-dark), 0 8px 0 var(--wood-dark);
+    3px 0 0 var(--wood-dark), -3px 0 0 var(--wood-dark), 0 3px 0 var(--wood-dark), 0 -3px 0 var(--wood-dark),
+    3px 3px 0 var(--wood-dark), -3px 3px 0 var(--wood-dark), 3px -3px 0 var(--wood-dark),
+    -3px -3px 0 var(--wood-dark), 0 6px 0 var(--wood-dark);
 }
 
-.menu-tagline {
-  margin: 0 0 4px;
-  font-size: 18px;
-  color: #9fb8a3;
+/* Вывеска висит на двух верёвках, уходящих за верх экрана */
+.menu-logo::before,
+.menu-logo::after {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 14px);
+  width: 6px;
+  height: 120px;
+  background: repeating-linear-gradient(#c9a46a 0 6px, #8a6440 6px 12px);
+  box-shadow: 0 0 0 2px var(--wood-dark);
 }
+
+.menu-logo::before {
+  left: 18%;
+}
+
+.menu-logo::after {
+  right: 18%;
+}
+
 
 .menu-box {
   display: flex;
@@ -841,12 +880,6 @@ body.in-menu .app {
   margin-top: 8px;
 }
 
-.menu-keys {
-  margin: 6px 0 0;
-  font-size: 14px;
-  color: #9fb8a3;
-  text-align: center;
-}
 
 /* Выбор карты: карточки с превью */
 .menu-maps {
@@ -885,7 +918,8 @@ body.in-menu .app {
 /* ─── Экраны «Как играть» и «Настройки» ─── */
 
 .screen-title {
-  font-size: 48px;
+  margin-top: 22px;
+  font-size: 40px;
 }
 
 .screen-tabs {
@@ -894,7 +928,7 @@ body.in-menu .app {
 
 .screen-box {
   width: min(1060px, calc(100vw - 40px));
-  max-height: calc(100vh - 240px);
+  max-height: calc(100vh - 262px);
   overflow: auto;
   padding: 8px 18px;
   scrollbar-color: var(--wood-text-dim) rgba(42, 22, 12, 0.4);
@@ -907,7 +941,7 @@ body.in-menu .app {
 }
 
 .help-section h3 {
-  margin: 6px 0 4px;
+  margin: 4px 0 4px;
   font-size: 20px;
   font-weight: 400;
   color: #ffe9a8;
@@ -934,7 +968,7 @@ body.in-menu .app {
 }
 
 .help-keys td {
-  padding: 3px 10px 3px 0;
+  padding: 1px 10px 2px 0;
   vertical-align: top;
 }
 
