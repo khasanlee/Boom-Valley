@@ -4,6 +4,7 @@
 //
 // Небо и пейзаж рисуются один раз в отдельные слои; каждый кадр двигаются только облака и погода.
 
+import { WIND } from '../config.js';
 import { mixHex } from '../core/color.js';
 import { createLayer, pixelCircle } from './pixel.js';
 import { SCENERY } from './scenery/index.js';
@@ -11,6 +12,8 @@ import { createCloudSprite } from './sprites/cloud.js';
 
 const SKY_BANDS = 6;
 const WEATHER_PARTICLES = { snow: 70, embers: 26 };
+const STREAKS = 7; // полосы ветра в небе
+const STREAK_CALM = 0.12; // при ветре слабее этой доли от максимума полос не видно
 
 export class Background {
   /**
@@ -40,6 +43,20 @@ export class Background {
     }));
 
     this.particles = Array.from({ length: WEATHER_PARTICLES[this.weather] ?? 0 }, () => this.spawnParticle(true));
+    this.streakColor = palette.stars ? '#dfe6f5' : '#ffffff';
+    this.streaks = Array.from({ length: STREAKS }, () => this.spawnStreak(true));
+    this.windShare = 0; // сила ветра 0..1 — от неё длина и яркость полос
+  }
+
+  /** Полоса ветра: короткая чёрточка, которая проносится по небу. */
+  spawnStreak(scatter = false, dir = 1) {
+    return {
+      x: scatter ? Math.random() * this.width : dir > 0 ? -30 : this.width + 30,
+      y: Math.round(10 + Math.random() * this.height * 0.45),
+      speed: 0.8 + Math.random() * 0.6,
+      length: 0.6 + Math.random() * 0.8,
+      phase: Math.random() * Math.PI * 2,
+    };
   }
 
   /** Снежинка падает сверху; искра поднимается снизу. scatter — разбросать по всему экрану (в начале). */
@@ -64,6 +81,16 @@ export class Background {
       if (cloud.x < -w - 10) cloud.x += this.width + w + 20;
     }
 
+    // Полосы ветра: чем сильнее ветер, тем быстрее, длиннее и заметнее.
+    this.windShare = Math.min(1, Math.abs(windAccel) / WIND.maxAccel);
+    const dir = Math.sign(windAccel) || 1;
+    for (let i = 0; i < this.streaks.length; i++) {
+      const streak = this.streaks[i];
+      streak.x += dir * (40 + this.windShare * 160) * streak.speed * dt;
+      streak.phase += dt * 3;
+      if (streak.x > this.width + 40 || streak.x < -40) this.streaks[i] = this.spawnStreak(false, dir);
+    }
+
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       p.phase += dt * 2;
@@ -79,7 +106,27 @@ export class Background {
   draw(ctx) {
     ctx.drawImage(this.sky, 0, 0);
     for (const cloud of this.clouds) ctx.drawImage(cloud.sprite, Math.round(cloud.x), cloud.y);
+    this.drawStreaks(ctx);
     ctx.drawImage(this.scenery, 0, 0);
+  }
+
+  /** Полосы ветра: тонкие светлые чёрточки, слегка волнистые. В штиль их нет. */
+  drawStreaks(ctx) {
+    const strength = (this.windShare - STREAK_CALM) / (1 - STREAK_CALM);
+    if (strength <= 0) return;
+    ctx.save();
+    ctx.fillStyle = this.streakColor;
+    for (const streak of this.streaks) {
+      const length = Math.round((6 + strength * 22) * streak.length);
+      const x = Math.round(streak.x);
+      const y = streak.y + Math.round(Math.sin(streak.phase) * 1.2);
+      ctx.globalAlpha = 0.12 + strength * 0.3;
+      ctx.fillRect(x, y, length, 1);
+      // Хвостик на пиксель выше — полоса выглядит как поток, а не как черта.
+      ctx.globalAlpha = 0.08 + strength * 0.15;
+      ctx.fillRect(x + Math.round(length * 0.4), y - 1, Math.round(length * 0.4), 1);
+    }
+    ctx.restore();
   }
 
   /** Погода поверх всего поля (рисуется после земли и танков). */

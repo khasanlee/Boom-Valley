@@ -169,6 +169,8 @@
   "settings.botPace.fast.hint": "The bot plays 2.5 times faster. Same accuracy.",
   "deal.title": "Weapon sets",
   "deal.first": "{name} shoots first",
+  "turn.yours": "Your turn",
+  "turn.of": "{name}'s turn",
   "deal.hint": "Hover a weapon to see what it does.",
   "deal.start": "Fight!"
 }

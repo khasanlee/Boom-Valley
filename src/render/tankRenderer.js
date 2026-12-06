@@ -8,6 +8,8 @@ import { drawPixelText } from './pixelFont.js';
 import { TANK_SPRITE_HEIGHT, TANK_SPRITE_WIDTH, getTankSprite } from './sprites/tankSprite.js';
 
 const WRECK_COLORS = { color: '#8d9993', dark: '#6c7772', light: '#a8b3ad' }; // подбитый танк
+const FLASH_COLORS = { color: '#f8f8f1', dark: '#d9d6c8', light: '#ffffff' }; // вспышка при попадании
+const RECOIL = 0.3; // на какую долю ствол уходит назад при выстреле
 const CREAM = '#f8f8f1';
 const TILT_STEP = 0.15; // наклон корпуса ступеньками — повёрнутый пиксель-арт так выглядит аккуратнее
 
@@ -18,8 +20,10 @@ const TILT_STEP = 0.15; // наклон корпуса ступеньками �
  *   active — этот танк сейчас ходит; charging — игрок набирает силу;
  *   aimGuide — показывать пунктир прицела (нет у оружия без ствола: телепорт, авиаудар)
  */
-export function drawTank(ctx, tank, { active, charging, aimGuide = true, ink = OUTLINE_COLOR, time }) {
-  const colors = tank.destroyed ? WRECK_COLORS : tank;
+export function drawTank(ctx, tank, { active, charging, aimGuide = true, ink = OUTLINE_COLOR, damaged = false, time }) {
+  // После попадания танк пару раз мигает светлым.
+  const flash = tank.hitFlash > 0 && Math.floor(tank.hitFlash * 16) % 2 === 0;
+  const colors = flash ? FLASH_COLORS : tank.destroyed ? WRECK_COLORS : tank;
   drawBarrel(ctx, tank, colors);
   drawBody(ctx, tank, colors);
   if (tank.shield && !tank.destroyed) drawShield(ctx, tank, time);
@@ -28,6 +32,7 @@ export function drawTank(ctx, tank, { active, charging, aimGuide = true, ink = O
     drawSmoke(ctx, tank, time);
     return;
   }
+  if (damaged) drawDamageSmoke(ctx, tank, time);
   if (!active) return;
 
   if (aimGuide) drawAimGuide(ctx, tank, charging, ink);
@@ -38,7 +43,11 @@ export function drawTank(ctx, tank, { active, charging, aimGuide = true, ink = O
 function drawBarrel(ctx, tank, colors) {
   const pivot = tank.pivot;
   const tip = tank.barrelTip;
-  const [x0, y0, x1, y1] = [toPx(pivot.x), toPx(pivot.y), toPx(tip.x), toPx(tip.y)];
+  // Отдача: сразу после выстрела ствол короче и плавно возвращается.
+  const length = 1 - RECOIL * tank.recoil;
+  const [x0, y0] = [toPx(pivot.x), toPx(pivot.y)];
+  const x1 = toPx(pivot.x + (tip.x - pivot.x) * length);
+  const y1 = toPx(pivot.y + (tip.y - pivot.y) * length);
   pixelLine(ctx, x0, y0, x1, y1, OUTLINE_COLOR, 3);
   pixelLine(ctx, x0, y0, x1, y1, colors.dark, 1);
 }
@@ -82,6 +91,19 @@ function drawSmoke(ctx, tank, time) {
     const y = toPx(tank.y) - TANK_SPRITE_HEIGHT - 2 - Math.round(phase * 26);
     ctx.globalAlpha = 0.6 * (1 - phase);
     pixelCircle(ctx, x, y, 2 + phase * 5, '#7f8b85');
+  }
+  ctx.restore();
+}
+
+/** Повреждённый танк: из-под башни тянется тонкая струйка серого дыма. */
+function drawDamageSmoke(ctx, tank, time) {
+  ctx.save();
+  for (let i = 0; i < 3; i++) {
+    const phase = (time * 0.6 + i / 3) % 1;
+    const x = toPx(tank.x) - 3 + Math.round(Math.sin(phase * 5 + i) * 2 + phase * 4);
+    const y = toPx(tank.y) - TANK_SPRITE_HEIGHT - Math.round(phase * 16);
+    ctx.globalAlpha = 0.7 * (1 - phase);
+    pixelCircle(ctx, x, y, 1 + phase * 3, '#7f8b85');
   }
   ctx.restore();
 }

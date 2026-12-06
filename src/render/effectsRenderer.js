@@ -256,3 +256,21 @@ export function drawFloatingText(ctx, text) {
   });
   ctx.restore();
 }
+
+/** Частицы: точки и клубки дыма или пыли, которые растут и тают. */
+export function drawParticles(ctx, particles) {
+  ctx.save();
+  for (const p of particles.list) {
+    const t = p.age / p.life;
+    const x = toPx(p.x);
+    const y = toPx(p.y);
+    if (p.kind === 'puff') {
+      ctx.globalAlpha = p.alpha * (1 - t * t);
+      pixelCircle(ctx, x, y, p.size + p.grow * p.age, p.color);
+    } else {
+      ctx.globalAlpha = p.alpha * Math.min(1, (1 - t) * 2);
+      pixelRect(ctx, x, y, p.size, p.size, p.color);
+    }
+  }
+  ctx.restore();
+}

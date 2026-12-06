@@ -9,10 +9,12 @@
 //   resolving — взрывы отыгрываются, танки падают; затем ход переходит к сопернику;
 //   gameOver  — партия закончена, показываются итоги.
 
-import { CHARGE, EXPLOSION, MOVE, PHYSICS, PLAYERS, RULES, TANK, TIMING, WORLD } from '../config.js';
+import { CHARGE, EXPLOSION, MOVE, PHYSICS, PLAYERS, RENDER, RULES, TANK, TIMING, WORLD } from '../config.js';
+import { mixHex } from '../core/color.js';
 import { degToRad } from '../core/math.js';
 import { Explosion } from '../entities/explosion.js';
 import { FloatingText } from '../entities/floatingText.js';
+import { Particles } from '../entities/particles.js';
 import { Projectile } from '../entities/projectile.js';
 import { Tank } from '../entities/tank.js';
 import { Terrain } from '../world/terrain.js';
@@ -40,6 +42,9 @@ const DESTROY_EXPLOSION_RADIUS = 46;
 const DAMAGE_COLOR = '#f6d06b';
 const SELF_DAMAGE_COLOR = '#f8f8f1';
 const SHIELD_COLOR = '#7fd3e0';
+const WATER_TOP = WORLD.height - 9 * RENDER.pixelScale; // верх полоски воды (см. render/water.js)
+const DUST_EVERY = 6; // пыль из-под гусениц — раз в столько пикселей пути
+const HIT_FLASH = 0.35; // сколько секунд мигает подбитый танк, сек
 
 export class Game {
   /** showDeal — перед боем показать случайные наборы (экран ui/dealScreen.js); без него бой начинается сразу. */
@@ -83,6 +88,10 @@ export class Game {
     this.actors = []; // самолёты и прочее, что живёт своей жизнью
     this.explosions = [];
     this.floatingTexts = [];
+    this.particles = new Particles(); // пыль, дымок из ствола, брызги — только картинка
+    const { dirt, dirtDark } = map.palette;
+    this.dustColors = [mixHex(dirt, '#ffffff', 0.2), mixHex(dirtDark, '#ffffff', 0.15), mixHex(dirt, '#ffffff', 0.4)];
+    this.airborne = new Set(); // танки, которые сейчас падают или летят в прыжке — для пыли при приземлении
 
     this.currentIndex = 0;
     this.turn = 1;
@@ -171,9 +180,18 @@ export class Game {
     this.shot = { shooter: tank, damage: 0 };
     this.charging = false;
     this.state = GAME_STATE.FLYING;
+    if (!weapon.instant) this.muzzleFlash(tank);
 
     if (weapon.fire) weapon.fire(this, tank, options);
     else this.launchProjectile(tank, weapon);
+  }
+
+  /** Отдача ствола и вспышка с дымком у дула — только картинка. */
+  muzzleFlash(tank) {
+    const a = degToRad(tank.angle);
+    const tip = tank.barrelTip;
+    tank.recoil = 1;
+    this.particles.muzzle(tip.x, tip.y, Math.cos(a), -Math.sin(a));
   }
 
   selectWeapon(weapon) {
@@ -242,7 +260,7 @@ export class Game {
   explode(x, y, { radius, damage, attacker, directTank = null }) {
     if (radius <= 0) return;
     const craterRadius = radius * EXPLOSION.carveScale;
-    this.terrain.carveCircle(x, y, craterRadius);
+    this.terrain.carveCircle(x, y, craterRadius, { scorch: true });
     this.spawnEffect(x, y, craterRadius, 'blast');
 
     for (const tank of this.tanks) {
@@ -275,6 +293,7 @@ export class Game {
       return;
     }
 
+    if (amount > 0) target.hitFlash = HIT_FLASH;
     if (this.mode === WIN_MODE.HP) {
       amount = Math.min(amount, target.hp);
       target.hp -= amount;
@@ -350,11 +369,13 @@ export class Game {
       const fallHeight = tank.update(dt, this.terrain);
       // Урон от падения — только если яму вырыл взрыв, а не сам танк съехал с обрыва.
       if (fallHeight > 0 && this.state !== GAME_STATE.MOVING) this.applyFallDamage(tank, fallHeight);
+      this.checkLanding(tank, fallHeight);
     }
     for (const hazard of this.hazards) hazard.update?.(dt);
     this.checkTanksOnHazards();
     for (const explosion of this.explosions) explosion.update(dt);
     this.explosions = this.explosions.filter((e) => !e.done);
+    this.particles.update(dt);
     for (const text of this.floatingTexts) text.update(dt);
     this.floatingTexts = this.floatingTexts.filter((t) => !t.done);
     this.shake = Math.max(0, this.shake - dt * 30);
@@ -430,6 +451,8 @@ export class Game {
         drive.remaining -= 1;
         if (!tank.stepHorizontally(drive.dir, this.terrain)) {
           drive.remaining = 0; // упёрлись в стену или край карты
+        } else if (drive.remaining % DUST_EVERY === 0 && !tank.falling) {
+          this.particles.trackDust(tank.x, tank.y, drive.dir, this.dustColors);
         }
         if (!tank.isSupported(this.terrain)) break; // съехали с обрыва — сначала упасть
       }
@@ -439,6 +462,20 @@ export class Game {
       this.drive = null;
       this.state = GAME_STATE.AIMING;
     }
+  }
+
+  /** Танк приземлился после падения или прыжка — облачко пыли. */
+  checkLanding(tank, fallHeight) {
+    const inAir = tank.falling || tank.jumping;
+    if (inAir) {
+      this.airborne.add(tank);
+      return;
+    }
+    if (!this.airborne.has(tank)) return;
+    this.airborne.delete(tank);
+    if (tank.destroyed || tank.y >= this.terrain.height) return;
+    const strength = Math.min(1, Math.max(0.3, fallHeight / 80));
+    this.particles.landingDust(tank.x, tank.y, this.dustColors, strength);
   }
 
   /** Танки стоят спокойно (начало хода или после взрывов) — проверяем, не на опасном ли месте. */
@@ -506,6 +543,10 @@ export class Game {
         projectile.alive = projectile.weapon.impact(this, projectile, hit) === true;
       } else if (isOutOfWorld(projectile, WORLD) || projectile.age > PHYSICS.maxFlightTime) {
         projectile.alive = false;
+      } else if (from.y < WATER_TOP && projectile.y >= WATER_TOP && projectile.x > 0 && projectile.x < WORLD.width) {
+        // Ушёл под воду (или в лаву) внизу экрана — брызги.
+        const { water, waterLight } = this.map.palette;
+        this.particles.splash(projectile.x, WATER_TOP, [waterLight, water, '#f8f8f1']);
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.alive);

@@ -21,6 +21,7 @@ import { DraftScreen } from './ui/draftScreen.js';
 import { GameOverScreen } from './ui/gameOverScreen.js';
 import { Hud } from './ui/hud.js';
 import { Scoreboard } from './ui/scoreboard.js';
+import { TurnBanner } from './ui/turnBanner.js';
 import { installWoodArt } from './ui/art/woodArt.js';
 import { HelpScreen } from './ui/helpScreen.js';
 import { MainMenu } from './ui/mainMenu.js';
@@ -108,6 +109,7 @@ const ui = [
   new DraftScreen(document.getElementById('draft'), { getGame }),
   new DealScreen(document.getElementById('deal'), { getGame }),
   new Scoreboard(document.getElementById('scoreboard'), { getGame }),
+  new TurnBanner(document.getElementById('turn-banner'), { getGame }),
   new GameOverScreen(document.getElementById('game-over'), { getGame, onPlayAgain: newGame, onMenu: openMenu }),
 ];
 

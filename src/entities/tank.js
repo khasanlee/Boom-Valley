@@ -36,6 +36,8 @@ export class Tank {
     this.shield = false; // щит: поглотит следующий урон
     this.isBot = false; // танком управляет компьютер
     this.markerX = null; // куда бот навёл самолёт — для маркера цели
+    this.recoil = 0; // отдача ствола после выстрела: 1 → 0 (только картинка)
+    this.hitFlash = 0; // сколько ещё мигать после попадания, сек (только картинка)
     this.fallStartY = 0; // откуда начал падать — для урона от падения
 
     // Статистика для экрана итогов.
@@ -142,6 +144,8 @@ export class Tank {
    * @returns {number} высота падения в пикселях в момент приземления, иначе 0
    */
   update(dt, terrain) {
+    this.recoil = Math.max(0, this.recoil - dt * 5);
+    this.hitFlash = Math.max(0, this.hitFlash - dt);
     if (this.jumping) return 0;
     let landedFrom = 0;
     if (this.isSupported(terrain)) {

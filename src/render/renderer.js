@@ -7,12 +7,14 @@ import { RENDER, WORLD } from '../config.js';
 import { drawActor, drawTargetMarker } from './actorRenderer.js';
 import { Background } from './background.js';
 import { drawHazards } from './hazardRenderer.js';
-import { drawExplosion, drawFloatingText, drawProjectile } from './effectsRenderer.js';
+import { drawExplosion, drawFloatingText, drawParticles, drawProjectile } from './effectsRenderer.js';
+import { WIN_MODE } from '../game/rules.js';
 import { drawTank } from './tankRenderer.js';
 import { drawWater } from './water.js';
 
 const WIDTH = WORLD.width / RENDER.pixelScale;
 const HEIGHT = WORLD.height / RENDER.pixelScale;
+const DAMAGED_HP = 35; // в «Выживании» танк с таким здоровьем и меньше дымит
 
 export class Renderer {
   constructor(canvas) {
@@ -59,6 +61,7 @@ export class Renderer {
         charging: active && game.charging,
         aimGuide: active && !weapon?.instant, // у телепорта и авиаудара нет прицела
         ink: game.map.palette.ink, // цвет пунктира прицела (светлый на тёмной карте)
+        damaged: game.mode === WIN_MODE.HP && tank.hp <= DAMAGED_HP, // дымит, когда здоровья мало
         time: this.time,
       });
     }
@@ -76,6 +79,7 @@ export class Renderer {
     }
 
     drawWater(ctx, game.map.palette, WIDTH, HEIGHT, this.time);
+    drawParticles(ctx, game.particles);
     this.background.drawWeather(ctx);
     for (const text of game.floatingTexts) drawFloatingText(ctx, text);
 

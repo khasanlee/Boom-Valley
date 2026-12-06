@@ -6,11 +6,14 @@
 // Картинка земли рисуется попиксельно в отдельный canvas и перерисовывается
 // только в тех столбцах, которые изменились (после взрыва).
 
-import { hexToPixel } from '../core/color.js';
+import { hexToPixel, hexToRgb, rgbToPixel } from '../core/color.js';
 
 const GRASS_DEPTH = 12; // толщина слоя травы от исходной поверхности, px
 const GRASS_LIGHT_DEPTH = 6; // светлая полоска травы сверху, px
 const DIRT_BAND_HEIGHT = 24; // высота «полосок» грунта, px
+const SCORCH_WIDTH = 0.35; // ширина подпалины вокруг воронки — доля радиуса
+const SCORCH_MIN = 6; // и не меньше, px
+const BURNT_SHADE = 0.45; // насколько подпалина темнее земли: 0 — как была, 1 — цвет контура
 
 export class Terrain {
   constructor(width, height, palette) {
@@ -18,6 +21,8 @@ export class Terrain {
     this.height = height;
     this.mask = new Uint8Array(width * height);
     this.hard = new Uint8Array(width * height); // 1 — неразрушимый камень
+    // Подпалины вокруг воронок: 0 — нет, 1 — лёгкая, 2 — сильная (у самого края воронки).
+    this.burn = new Uint8Array(width * height);
     // Исходная линия поверхности: трава растёт только возле неё,
     // а стенки воронок рисуются как голый грунт.
     this.grassLine = new Float32Array(width);
@@ -40,6 +45,12 @@ export class Terrain {
       rockLight: hexToPixel(palette.rockLight ?? '#bcc4c0'),
       rockDark: hexToPixel(palette.rockDark ?? '#7a8480'),
     };
+    // Обожжённые варианты цветов земли: смешаны с цветом контура.
+    const burnt = (hex, t) => rgbToPixel(mixRgb(hexToRgb(hex), hexToRgb(palette.terrainOutline), t));
+    this.burnt = new Map();
+    for (const key of ['grassLight', 'grass', 'dirt', 'dirtDark', 'speck']) {
+      this.burnt.set(this.colors[key], [burnt(palette[key], BURNT_SHADE * 0.55), burnt(palette[key], BURNT_SHADE)]);
+    }
   }
 
   /** Прочный камень в этой точке? */
@@ -108,12 +119,17 @@ export class Terrain {
     return this.height;
   }
 
-  /** Вырезать круг (воронку от взрыва). */
-  carveCircle(cx, cy, radius) {
+  /**
+   * Вырезать круг (воронку от взрыва).
+   * @param {{scorch?: boolean}} options scorch — обжечь землю вокруг воронки (взрыв, а не туннель)
+   */
+  carveCircle(cx, cy, radius, { scorch = false } = {}) {
     const { width, height, mask } = this;
     const r2 = radius * radius;
-    const x0 = Math.max(0, Math.floor(cx - radius));
-    const x1 = Math.min(width - 1, Math.ceil(cx + radius));
+    const reach = scorch ? radius + Math.max(SCORCH_MIN, radius * SCORCH_WIDTH) : radius;
+    if (scorch) this.scorchRing(cx, cy, radius, reach);
+    const x0 = Math.max(0, Math.floor(cx - reach));
+    const x1 = Math.min(width - 1, Math.ceil(cx + reach));
     const y0 = Math.max(0, Math.floor(cy - radius));
     const y1 = Math.min(height - 1, Math.ceil(cy + radius));
 
@@ -129,6 +145,34 @@ export class Terrain {
     this.redraw(x0 - 3, x1 + 3);
   }
 
+  /**
+   * Подпалина: кольцо от radius до reach вокруг центра. Край неровный, к внешней стороне — реже
+   * (шахматкой блоками 2×2, как остальной пиксель-арт). Камень не обжигается.
+   */
+  scorchRing(cx, cy, radius, reach) {
+    const { width, height, burn, hard } = this;
+    const x0 = Math.max(0, Math.floor(cx - reach));
+    const x1 = Math.min(width - 1, Math.ceil(cx + reach));
+    const y0 = Math.max(0, Math.floor(cy - reach));
+    const y1 = Math.min(height - 1, Math.ceil(cy + reach));
+    const band = reach - radius;
+    for (let y = y0; y <= y1; y++) {
+      const by = y >> 1;
+      for (let x = x0; x <= x1; x++) {
+        const i = y * width + x;
+        if (hard[i]) continue;
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < radius - 2 || d > reach) continue;
+        const bx = x >> 1;
+        const t = (d - radius) / band; // 0 у края воронки, 1 снаружи
+        const ragged = (pixelHash(bx, by) % 100) / 100;
+        if (t > 0.35 + ragged * 0.65) continue; // неровный внешний край
+        const level = t < 0.3 + ragged * 0.2 ? 2 : (bx + by) & 1 ? 1 : 0;
+        if (level > burn[i]) burn[i] = level;
+      }
+    }
+  }
+
   /** Насыпать круг земли (Насыпь). Трава на новой земле не растёт — там голый грунт. */
   addCircle(cx, cy, radius) {
     const { width, height, mask } = this;
@@ -142,7 +186,10 @@ export class Terrain {
       const dy = y - cy;
       for (let x = x0; x <= x1; x++) {
         const dx = x - cx;
-        if (dx * dx + dy * dy <= r2) mask[y * width + x] = 1;
+        if (dx * dx + dy * dy <= r2) {
+          mask[y * width + x] = 1;
+          this.burn[y * width + x] = 0; // свежая земля — не обожжённая
+        }
       }
     }
     this.redraw(x0 - 3, x1 + 3);
@@ -171,7 +218,10 @@ export class Terrain {
     const x1 = Math.min(width - 1, Math.ceil(x + w) - 1);
     const y0 = Math.max(0, Math.floor(y));
     const y1 = Math.min(height - 1, Math.ceil(y + h) - 1);
-    for (let yy = y0; yy <= y1; yy++) mask.fill(1, yy * width + x0, yy * width + x1 + 1);
+    for (let yy = y0; yy <= y1; yy++) {
+      mask.fill(1, yy * width + x0, yy * width + x1 + 1);
+      this.burn.fill(0, yy * width + x0, yy * width + x1 + 1);
+    }
     this.redraw(x0 - 3, x1 + 3);
   }
 
@@ -203,28 +253,29 @@ export class Terrain {
         continue;
       }
 
-      const depth = y - grassTop;
       if (this.isEdge(x, y)) {
         pixels[i] = colors.outline;
-      } else if (depth >= 0 && depth < GRASS_LIGHT_DEPTH) {
-        // depth < 0 — земля выше исходной травы (Насыпь, Стена): там голый грунт.
-        pixels[i] = colors.grassLight;
-      } else if (depth >= 0 && depth < grassDepth) {
-        pixels[i] = colors.grass;
-      } else {
-        const by = y >> 1;
-        if (pixelHash(bx, by) % 31 === 0) {
-          pixels[i] = colors.speck; // редкие камушки
-          continue;
-        }
-        const shifted = y + bandOffset;
-        const band = Math.floor(shifted / DIRT_BAND_HEIGHT);
-        let dark = band & 1;
-        // На стыке полос — шахматный дизеринг, как в пиксель-арте.
-        if (shifted - band * DIRT_BAND_HEIGHT < 4 && (bx + by) & 1) dark ^= 1;
-        pixels[i] = dark ? colors.dirtDark : colors.dirt;
+        continue;
       }
+      const color = this.groundPixel(x, y, y - grassTop, grassDepth, bx, bandOffset);
+      pixels[i] = this.burn[i] ? this.burnt.get(color)[this.burn[i] - 1] : color;
     }
+  }
+
+  /** Цвет земли внутри (не на контуре): трава у поверхности, ниже — полосы грунта с камушками. */
+  groundPixel(x, y, depth, grassDepth, bx, bandOffset) {
+    const { colors } = this;
+    // depth < 0 — земля выше исходной травы (Насыпь, Стена): там голый грунт.
+    if (depth >= 0 && depth < GRASS_LIGHT_DEPTH) return colors.grassLight;
+    if (depth >= 0 && depth < grassDepth) return colors.grass;
+    const by = y >> 1;
+    if (pixelHash(bx, by) % 31 === 0) return colors.speck; // редкие камушки
+    const shifted = y + bandOffset;
+    const band = Math.floor(shifted / DIRT_BAND_HEIGHT);
+    let dark = band & 1;
+    // На стыке полос — шахматный дизеринг, как в пиксель-арте.
+    if (shifted - band * DIRT_BAND_HEIGHT < 4 && (bx + by) & 1) dark ^= 1;
+    return dark ? colors.dirtDark : colors.dirt;
   }
 
   /** Цвет пикселя камня: контур по краю, блик сверху-слева, тень снизу-справа, редкие трещинки. */
@@ -250,6 +301,10 @@ export class Terrain {
     }
     return false;
   }
+}
+
+function mixRgb(a, b, t) {
+  return a.map((v, i) => Math.round(v + (b[i] - v) * t));
 }
 
 /** Детерминированный «шум» для пикселя — одинаковый при каждой перерисовке. */

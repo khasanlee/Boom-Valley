@@ -249,6 +249,97 @@ body.is-aiming #game-canvas {
   flex-direction: row-reverse;
 }
 
+/* Табличка «Ваш ход»: спускается на верёвках, качнувшись, и уезжает обратно вверх */
+.turn-banner {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 2px;
+  font-size: 24px;
+  color: #ffe9a8;
+  white-space: nowrap;
+  text-shadow: var(--pixel-outline);
+  border: 14px solid transparent;
+  border-image: var(--wood-active) 8 fill / 14px round;
+  image-rendering: pixelated;
+  pointer-events: none;
+  transform: translate(-50%, -140%);
+  transform-origin: 50% -40px;
+}
+
+.turn-banner[hidden] {
+  display: none;
+}
+
+.turn-banner::before,
+.turn-banner::after {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 10px);
+  width: 4px;
+  height: 60px;
+  background: repeating-linear-gradient(#c9a46a 0 4px, #8a6440 4px 8px);
+  box-shadow: 0 0 0 2px var(--wood-dark);
+}
+
+.turn-banner::before {
+  left: 14%;
+}
+
+.turn-banner::after {
+  right: 14%;
+}
+
+.turn-banner.is-showing {
+  animation: turn-banner 1.7s linear both;
+}
+
+/* Спуск с перехлёстом, два затухающих покачивания, пауза, подъём */
+@keyframes turn-banner {
+  0% {
+    transform: translate(-50%, -140%) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.3, 1.4, 0.6, 1);
+  }
+  16% {
+    transform: translate(-50%, 0) rotate(-3deg);
+    animation-timing-function: ease-in-out;
+  }
+  28% {
+    transform: translate(-50%, 0) rotate(2deg);
+    animation-timing-function: ease-in-out;
+  }
+  38% {
+    transform: translate(-50%, 0) rotate(-1deg);
+    animation-timing-function: ease-in-out;
+  }
+  46%,
+  82% {
+    transform: translate(-50%, 0) rotate(0deg);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translate(-50%, -140%) rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-banner.is-showing {
+    animation: turn-banner-still 1.4s steps(1) both;
+  }
+
+  @keyframes turn-banner-still {
+    0% {
+      transform: translate(-50%, 0);
+    }
+    100% {
+      transform: translate(-50%, -140%);
+    }
+  }
+}
+
 /* Квадратная «пиксельная» метка цвета игрока */
 .player-dot {
   flex-shrink: 0;
