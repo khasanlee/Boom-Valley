@@ -1,5 +1,9 @@
 // План хода бота: какое оружие взять, куда целиться и не отъехать ли сначала.
 // Результат — «что сделать», а как это показать на экране (крутить ствол, набирать силу) решает bot.js.
+//
+// Функции здесь — генераторы (function*): перебор выстрелов долгий, поэтому он время от времени
+// отдаёт управление (yield), и бот досчитывает план за несколько кадров, пока «думает».
+// План — то, что генератор возвращает в конце (return).
 
 import { MOVE, RULES, TANK } from '../../config.js';
 import { CATEGORY } from '../../weapons/defineWeapon.js';
@@ -18,7 +22,7 @@ const SHIELD_CHANCE = 0.6; // как часто ставить щит, когд�
  * @returns {{weapon:object, angle?:number, power?:number, targetX?:number, drive?:number}}
  *   drive — сначала отъехать в эту сторону (-1 / 1), потом бот спросит план заново
  */
-export function planTurn(game, tank, level, rng, { mayDrive }) {
+export function* planTurn(game, tank, level, rng, { mayDrive }) {
   const all = [...new Set(tank.arsenal)];
   // Бесполезное сейчас (Ремонт при полном HP) откладываем, если есть что-то другое.
   const useful = all.filter((w) => !isUselessNow(w, tank));
@@ -26,16 +30,16 @@ export function planTurn(game, tank, level, rng, { mayDrive }) {
   const enemy = game.opponentOf(tank);
   const target = { x: enemy.center.x, y: enemy.center.y, tank: enemy };
 
-  if (level.weapons === 'random') return aimWith(game, tank, rng.pick(weapons), target, level);
-  if (level.weapons === 'simple') return aimWith(game, tank, weightedPick(weapons, rng), target, level);
-  return planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive);
+  if (level.weapons === 'random') return yield* aimWith(game, tank, rng.pick(weapons), target, level);
+  if (level.weapons === 'simple') return yield* aimWith(game, tank, weightedPick(weapons, rng), target, level);
+  return yield* planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive);
 }
 
 /** «Сложный»: смотрит, открыт ли соперник, и выбирает оружие по ситуации. */
-function planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
+function* planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
   const attacks = weapons.filter(isAttack).sort((a, b) => roleOf(b).value - roleOf(a).value);
   const shooter = attacks.find((w) => roleOf(w).aim === 'enemy') ?? weapons.find((w) => roleOf(w).aim === 'enemy');
-  const probe = shooter ? planShot(game, tank, shooter, target, level) : null;
+  const probe = shooter ? yield* planShot(game, tank, shooter, target, level) : null;
   const open = probe !== null && probe.miss < OPEN_MISS;
 
   const skill = (use) => weapons.find((w) => roleOf(w).use === use);
@@ -43,7 +47,7 @@ function planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
   // «Выживание»: если соперника можно добить — слабым оружием, мощное сберечь.
   if (open && game.mode === WIN_MODE.HP && !enemy.shield) {
     const finisher = [...attacks].reverse().find((w) => roleOf(w).value >= enemy.hp + 4);
-    if (finisher) return aimWith(game, tank, finisher, target, level);
+    if (finisher) return yield* aimWith(game, tank, finisher, target, level);
   }
   // Мало здоровья — чиниться.
   if (skill('heal') && tank.hp < REPAIR_BELOW && tank.hp <= RULES.startHp - 20) return { weapon: skill('heal') };
@@ -55,22 +59,22 @@ function planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
     // На сопернике щит — сбить его самым дешёвым выстрелом, мощное не тратить.
     if (enemy.shield) {
       const cheap = [...attacks].reverse().find((w) => roleOf(w).aim === 'enemy');
-      if (cheap) return aimWith(game, tank, cheap, target, level);
+      if (cheap) return yield* aimWith(game, tank, cheap, target, level);
     }
     // Иначе — самое сильное из двух лучших (немного разнообразия).
     const pick = attacks.length > 1 && rng.next() < 0.3 ? attacks[1] : attacks[0];
-    if (pick) return aimWith(game, tank, pick, target, level);
+    if (pick) return yield* aimWith(game, tank, pick, target, level);
   }
 
   // Соперник закрыт. Вулкан рядом с открытой дорожкой — 21 урона без попадания по танку.
   if (level.usesHazards) {
-    const ventPlan = planVentShot(game, tank, attacks, level);
+    const ventPlan = yield* planVentShot(game, tank, attacks, level);
     if (ventPlan && (!open || roleOf(ventPlan.weapon).value < VENT_VALUE)) return ventPlan;
   }
 
   // Оружие, которому гора не мешает: самолёты, метеориты, самонавод, крот.
   const overWall = attacks.find((w) => roleOf(w).blocked);
-  if (overWall) return aimWith(game, tank, overWall, target, level);
+  if (overWall) return yield* aimWith(game, tank, overWall, target, level);
 
   // Отъехать, чтобы открыть линию огня.
   if (level.drives && mayDrive && tank.movesLeft > 0) {
@@ -82,20 +86,20 @@ function planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
   const teleport = skill('escape');
   if (teleport && rng.next() < 0.5) return { weapon: teleport };
   const cheapest = attacks[attacks.length - 1] ?? weapons[0];
-  return aimWith(game, tank, cheapest, target, level);
+  return yield* aimWith(game, tank, cheapest, target, level);
 }
 
 /** Прицелиться выбранным оружием. */
-export function aimWith(game, tank, weapon, target, level) {
+export function* aimWith(game, tank, weapon, target, level) {
   const role = roleOf(weapon);
   if (role.aim === 'none') return { weapon };
   if (role.aim === 'point') return { weapon, ...planDrop(game, weapon, target.x) };
   if (role.aim === 'jump') return { weapon, ...planJump(game, tank) };
-  return { weapon, ...planShot(game, tank, weapon, target, level) };
+  return { weapon, ...(yield* planShot(game, tank, weapon, target, level)) };
 }
 
 /** Выстрел по ближайшему удобному вулкану самым дешёвым оружием со взрывом. */
-function planVentShot(game, tank, attacks, level) {
+function* planVentShot(game, tank, attacks, level) {
   const vents = game.hazards.find((h) => h.type === 'vents');
   const weapon = [...attacks].reverse().find((w) => w.explosionRadius > 0 && roleOf(w).aim === 'enemy');
   if (!vents || !weapon) return null;
@@ -103,7 +107,7 @@ function planVentShot(game, tank, attacks, level) {
   for (const vent of vents.vents) {
     if (!vent.active) continue;
     const target = { x: vent.x, y: game.terrain.surfaceY(vent.x) - 10, tank: null };
-    const plan = planShot(game, tank, weapon, target, level);
+    const plan = yield* planShot(game, tank, weapon, target, level);
     if (plan.miss < VENT_MISS && (!best || plan.miss < best.miss)) best = { weapon, ...plan };
   }
   return best;

@@ -1,11 +1,16 @@
 // Прицеливание бота: перебирает углы и силу, «стреляет в уме» и берёт вариант,
-// при котором снаряд падает ближе всего к цели.
+// при котором снаряд падает ближе всего к цели. Как и игрок, бот целится на все 360°:
+// может перекинуть снаряд через себя назад (при сильном ветре) или выстрелить вниз с обрыва.
 
 import { CHARGE, TANK } from '../../config.js';
 import { simulateDrop, simulateShot } from './simulateShot.js';
 
-const MIN_ELEVATION = -15; // можно стрелять чуть вниз — например, с горы
-const MAX_ELEVATION = 88;
+// Угол «от соперника»: 0° — прямо на него по горизонтали, 90° — вверх, 180° — назад, 270° — вниз.
+// Основной сектор (в сторону соперника) перебираем подробно, остальной круг — вдвое реже:
+// оттуда хороший выстрел бывает редко, а время на раздумья не бесконечное.
+const MAIN_FROM = -15;
+const MAIN_TO = 88;
+const REST_STEP_FACTOR = 2;
 const TOP_CANDIDATES = 3; // сколько лучших вариантов уточнять
 
 // Штрафы: такие выстрелы бот выбирает только если других нет.
@@ -21,8 +26,9 @@ const PENALTY = {
  * @param {{x:number, y:number, tank?:object}} target точка, куда должен упасть снаряд
  * @param {{angleStep:number, powerStep:number, refine:boolean}} level
  * @returns {{angle:number, power:number, miss:number}} miss — промах в px (0 — прямое попадание)
+ *   Генератор: после каждого угла отдаёт управление (yield), чтобы расчёт шёл понемногу за кадр.
  */
-export function planShot(game, tank, weapon, target, level) {
+export function* planShot(game, tank, weapon, target, level) {
   const pivot = tank.pivot;
   const dir = Math.sign(target.x - pivot.x) || 1;
   const toAngle = (elevation) => (dir > 0 ? elevation : 180 - elevation);
@@ -30,12 +36,17 @@ export function planShot(game, tank, weapon, target, level) {
   const straight = weapon.gravityScale === 0;
   const powers = straight ? [TANK.maxPower] : range(CHARGE.minPower + 5, TANK.maxPower, level.powerStep);
 
+  const elevations = [
+    ...range(MAIN_FROM, MAIN_TO, level.angleStep),
+    ...range(MAIN_TO + level.angleStep, 360 + MAIN_FROM - 1, level.angleStep * REST_STEP_FACTOR),
+  ];
   const tried = [];
-  for (const elevation of range(MIN_ELEVATION, MAX_ELEVATION, level.angleStep)) {
+  for (const elevation of elevations) {
     for (const power of powers) {
       const angle = toAngle(elevation);
       tried.push({ angle, power, miss: missOf(game, tank, weapon, target, angle, power) });
     }
+    yield;
   }
   tried.sort((a, b) => a.miss - b.miss);
   let best = tried[0];
@@ -52,6 +63,7 @@ export function planShot(game, tank, weapon, target, level) {
         const miss = missOf(game, tank, weapon, target, angle, power);
         if (miss < best.miss) best = { angle, power, miss };
       }
+      yield;
     }
   }
   return best;

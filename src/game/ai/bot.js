@@ -14,6 +14,7 @@ const INSTANT_DELAY = 0.45; // пауза перед телепортом или
 const AFTER_DRIVE_THINK = 0.4; // после поездки думает недолго
 const DRAFT_DELAY = [0.5, 0.9]; // пауза перед выбором карточки, сек
 const FAST_PACE = 2.5; // «быстрый» темп: во столько раз быстрее думает, крутит ствол и набирает силу
+const PLAN_BUDGET_MS = 6; // сколько миллисекунд за кадр бот тратит на расчёт выстрела
 
 const PHASE = {
   THINK: 'think', // думает
@@ -42,6 +43,8 @@ export class Bot {
     this.phase = PHASE.DONE;
     this.timer = 0;
     this.plan = null;
+    this.planning = null; // расчёт плана, который идёт по кусочку за кадр (генератор planTurn)
+    this.ready = null; // посчитанный план, ждёт конца «раздумий»
     this.drove = false; // уже ездил в этот ход
     this.draftTimer = null;
   }
@@ -66,10 +69,13 @@ export class Bot {
     }
 
     switch (this.phase) {
-      case PHASE.THINK:
+      case PHASE.THINK: {
+        // Думать «на экране» и считать план — одновременно; действует, когда готово и то и другое.
         this.timer -= dt;
-        if (this.timer <= 0) this.decide();
+        const plan = this.advancePlanning();
+        if (plan && this.timer <= 0) this.decide(plan);
         break;
+      }
       case PHASE.AIM:
         if (this.rotateBarrel(dt)) this.startShot();
         break;
@@ -106,13 +112,28 @@ export class Bot {
     this.timer = seconds;
     this.plan = null;
     this.tank.markerX = null;
+    this.planning = planTurn(this.game, this.tank, this.level, this.rng, { mayDrive: !this.drove });
+    this.ready = null;
   }
 
-  /** Составить план и начать его выполнять. */
-  decide() {
-    const { game, tank } = this;
-    const plan = planTurn(game, tank, this.level, this.rng, { mayDrive: !this.drove });
+  /** Посчитать ещё кусочек плана в пределах бюджета кадра. Возвращает план, когда он готов. */
+  advancePlanning() {
+    if (this.ready) return this.ready;
+    const until = performance.now() + PLAN_BUDGET_MS;
+    do {
+      const step = this.planning.next();
+      if (step.done) {
+        this.ready = step.value;
+        this.planning = null;
+        return this.ready;
+      }
+    } while (performance.now() < until);
+    return null;
+  }
 
+  /** Начать выполнять готовый план. */
+  decide(plan) {
+    const { game, tank } = this;
     if (plan.drive) {
       this.drove = true;
       if (game.startDrive(plan.drive)) {
@@ -120,7 +141,7 @@ export class Bot {
         return;
       }
       // Ехать некуда — думаем дальше, но уже без поездки.
-      this.decide();
+      this.think(0);
       return;
     }
 
