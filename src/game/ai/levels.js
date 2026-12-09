@@ -15,11 +15,12 @@ export const BOT_LEVELS = {
     draft: 'random', // в драфте — наугад
     drives: false, // не ездит
     usesHazards: false, // не пользуется вулканами
+    zeroIn: [1], // пристрелка: множитель ошибки для 1-го, 2-го, … выстрела по той же позиции (не пристреливается)
   },
   [BOT_LEVEL.MEDIUM]: {
     thinkTime: [0.9, 1.5],
-    aimNoise: 2.2,
-    powerNoise: 4,
+    aimNoise: 3.4,
+    powerNoise: 6.5,
     angleStep: 3,
     powerStep: 3,
     refine: true,
@@ -27,11 +28,12 @@ export const BOT_LEVELS = {
     draft: 'weighted', // чаще берёт сильное
     drives: false,
     usesHazards: false,
+    zeroIn: [1.6, 1.25, 1], // первый выстрел — заметно хуже, к третьему пристрелялся
   },
   [BOT_LEVEL.HARD]: {
     thinkTime: [0.7, 1.2],
-    aimNoise: 0.45,
-    powerNoise: 0.9,
+    aimNoise: 1.5,
+    powerNoise: 3,
     angleStep: 2,
     powerStep: 2,
     refine: true,
@@ -39,6 +41,7 @@ export const BOT_LEVELS = {
     draft: 'best', // берёт лучшее
     drives: true, // отъезжает, если цель закрыта
     usesHazards: true, // стреляет по вулканам, если это выгоднее
+    zeroIn: [1.45, 1.15, 1],
   },
 };
 

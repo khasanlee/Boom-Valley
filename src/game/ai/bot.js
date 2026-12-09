@@ -15,6 +15,7 @@ const AFTER_DRIVE_THINK = 0.4; // после поездки думает нед�
 const DRAFT_DELAY = [0.5, 0.9]; // пауза перед выбором карточки, сек
 const FAST_PACE = 2.5; // «быстрый» темп: во столько раз быстрее думает, крутит ствол и набирает силу
 const PLAN_BUDGET_MS = 6; // сколько миллисекунд за кадр бот тратит на расчёт выстрела
+const SAME_SPOT = 25; // если ни один танк не сдвинулся больше чем на столько px — позиция та же, пристрелка продолжается
 
 const PHASE = {
   THINK: 'think', // думает
@@ -46,6 +47,7 @@ export class Bot {
     this.planning = null; // расчёт плана, который идёт по кусочку за кадр (генератор planTurn)
     this.ready = null; // посчитанный план, ждёт конца «раздумий»
     this.drove = false; // уже ездил в этот ход
+    this.zeroIn = { shots: 0, myX: null, enemyX: null }; // пристрелка: сколько выстрелов уже сделано с этой позиции
     this.draftTimer = null;
   }
 
@@ -152,7 +154,11 @@ export class Bot {
 
   /** Бот — не робот-снайпер: к идеальному выстрелу добавляется ошибка уровня. */
   addMistakes(plan) {
-    const { aimNoise, powerNoise } = this.level;
+    // Щит, ремонт, телепорт не целятся — пристрелку не двигают.
+    const aims = plan.angle != null || plan.targetX != null;
+    const factor = aims ? this.zeroInFactor() : 1;
+    const aimNoise = this.level.aimNoise * factor;
+    const powerNoise = this.level.powerNoise * factor;
     const result = { ...plan };
     if (plan.angle != null) result.angle = normalizeAngle(plan.angle + this.gauss() * aimNoise);
     if (plan.power != null) {
@@ -160,6 +166,24 @@ export class Bot {
     }
     if (plan.targetX != null) result.targetX = plan.targetX + this.gauss() * aimNoise * 8;
     return result;
+  }
+
+  /**
+   * Пристрелка, как у человека: с новой позиции первый выстрел мажет сильнее, следующие — точнее.
+   * Кто-то из танков заметно сдвинулся (езда, телепорт, взрывная волна) — пристреливаться заново.
+   */
+  zeroInFactor() {
+    const { zeroIn } = this.level;
+    const memory = this.zeroIn;
+    const myX = this.tank.x;
+    const enemyX = this.game.opponentOf(this.tank).x;
+    const moved = memory.myX === null || Math.abs(myX - memory.myX) > SAME_SPOT || Math.abs(enemyX - memory.enemyX) > SAME_SPOT;
+    if (moved) memory.shots = 0;
+    const factor = zeroIn[Math.min(memory.shots, zeroIn.length - 1)];
+    memory.shots += 1;
+    memory.myX = myX;
+    memory.enemyX = enemyX;
+    return factor;
   }
 
   /** Повернуть ствол к нужному углу. true — довернули. */
