@@ -16,10 +16,12 @@ import { Explosion } from '../entities/explosion.js';
 import { FloatingText } from '../entities/floatingText.js';
 import { Particles } from '../entities/particles.js';
 import { Projectile } from '../entities/projectile.js';
+import { SmokeCloud } from '../entities/smokeCloud.js';
 import { Tank } from '../entities/tank.js';
 import { Terrain } from '../world/terrain.js';
 import { generateHeights } from '../world/terrainGenerator.js';
 import { Wind } from '../world/wind.js';
+import { CATEGORY } from '../weapons/defineWeapon.js';
 import { createHazards } from '../world/hazards/index.js';
 import { placeRocks } from '../world/rocks.js';
 import { pickSpawns } from '../world/spawn.js';
@@ -45,6 +47,10 @@ const SHIELD_COLOR = '#7fd3e0';
 const WATER_TOP = WORLD.height - 9 * RENDER.pixelScale; // верх полоски воды (см. render/water.js)
 const DUST_EVERY = 6; // пыль из-под гусениц — раз в столько пикселей пути
 const HIT_FLASH = 0.35; // сколько секунд мигает подбитый танк, сек
+const FROZEN_CHARGE = 0.5; // замороженный танк набирает силу во столько раз медленнее
+const TRAIL_PATHS = 6; // след прошлого выстрела: сколько снарядов запоминать (у веера и пулемёта их много)
+const TRAIL_POINTS = 400; // и сколько точек у каждого
+const TRAIL_SPACING = 9; // точки следа — не чаще чем через столько px
 
 export class Game {
   /** showDeal — перед боем показать случайные наборы (экран ui/dealScreen.js); без него бой начинается сразу. */
@@ -92,12 +98,13 @@ export class Game {
     const { dirt, dirtDark } = map.palette;
     this.dustColors = [mixHex(dirt, '#ffffff', 0.2), mixHex(dirtDark, '#ffffff', 0.15), mixHex(dirt, '#ffffff', 0.4)];
     this.airborne = new Set(); // танки, которые сейчас падают или летят в прыжке — для пыли при приземлении
+    this.smokes = []; // облака Дымовой завесы (entities/smokeCloud.js)
 
     this.currentIndex = 0;
     this.turn = 1;
     this.charging = false; // игрок сейчас набирает силу
     this.drive = null; // текущая поездка танка: { dir, remaining, progress }
-    this.shot = null; // текущий ход: { shooter, damage } — для статистики
+    this.shot = null; // текущий ход: { shooter, damage, trail } — статистика и след выстрела
     this.result = null; // итог партии: { winner, draw }
     this.resolveTimer = 0;
     this.shake = 0; // сила тряски экрана, px
@@ -177,7 +184,13 @@ export class Game {
     const weapon = tank.takeSelectedWeapon();
     tank.stats.shots += 1;
     if (!weapon.instant) tank.lastPower = tank.power;
-    this.shot = { shooter: tank, damage: 0 };
+    this.shot = { shooter: tank, damage: 0, trail: null };
+    // След выстрела запоминаем только у оружия, которое летит из ствола: по нему удобно поправлять прицел.
+    // Щит, телепорт, самолёт оставляют прошлый след как был.
+    if (!weapon.instant && weapon.targeting === 'aim') {
+      tank.lastTrail = [];
+      this.shot.trail = tank.lastTrail;
+    }
     this.charging = false;
     this.state = GAME_STATE.FLYING;
     if (!weapon.instant) this.muzzleFlash(tank);
@@ -202,7 +215,7 @@ export class Game {
   /** Начать поездку влево (-1) или вправо (1). Если ехать некуда — движение не тратится. */
   startDrive(dir) {
     const tank = this.currentTank;
-    if (!this.isAiming || this.charging || tank.movesLeft <= 0) return false;
+    if (!this.isAiming || this.charging || tank.movesLeft <= 0 || tank.frozen) return false;
     if (!tank.stepHorizontally(dir, this.terrain, true)) return false;
 
     tank.movesLeft -= 1;
@@ -231,8 +244,50 @@ export class Game {
 
   spawnProjectile(options) {
     const projectile = new Projectile(options);
+    const trail = this.shot?.trail;
+    const own = options.owner === this.shot?.shooter && options.weapon.category !== CATEGORY.HAZARD;
+    if (trail && own && trail.length < TRAIL_PATHS) {
+      projectile.path = [{ x: projectile.x, y: projectile.y }];
+      trail.push(projectile.path);
+    }
     this.incoming.push(projectile);
     return projectile;
+  }
+
+  /** Запомнить точку пути снаряда для следа прошлого выстрела. last — снаряд закончил полёт. */
+  recordPath(projectile, last = false) {
+    const path = projectile.path;
+    if (!path || path.length >= TRAIL_POINTS) return;
+    const prev = path[path.length - 1];
+    if (last || Math.hypot(projectile.x - prev.x, projectile.y - prev.y) >= TRAIL_SPACING) {
+      path.push({ x: projectile.x, y: projectile.y });
+    }
+  }
+
+  // ─── Заморозка и дым ───
+
+  /** Заморозить танк до конца его следующего хода: не ездит, сила набирается медленнее. */
+  freezeTank(tank) {
+    if (tank.destroyed) return;
+    tank.frozen = true;
+    tank.frozenTurn = this.turn;
+  }
+
+  /** Облако Дымовой завесы: висит до конца следующего хода. */
+  addSmoke(x, y, radius) {
+    this.smokes.push(new SmokeCloud({ x, y, radius, turn: this.turn }));
+  }
+
+  /** Танк в дыму: не видит пунктира прицела, следа прошлого выстрела и метки силы. */
+  isBlinded(tank) {
+    const { x, y } = tank.center;
+    return this.smokes.some((smoke) => smoke.covers(x, y));
+  }
+
+  /** Скорость набора силы для танка (замороженный набирает медленнее). */
+  chargeRate(tank) {
+    const rate = (CHARGE.maxPower - CHARGE.minPower) / CHARGE.timeToFull;
+    return tank.frozen ? rate * FROZEN_CHARGE : rate;
   }
 
   /** Выполнить action через delay секунд (пока длится ход). */
@@ -256,12 +311,15 @@ export class Game {
     });
   }
 
-  /** Взрыв: воронка в земле (чуть шире радиуса урона), анимация и урон по танкам. */
-  explode(x, y, { radius, damage, attacker, directTank = null }) {
+  /**
+   * Взрыв: воронка в земле (чуть шире радиуса урона), анимация и урон по танкам.
+   * style — как выглядит: 'blast' — огненный (оставляет подпалину), 'iceBlast' — ледяной.
+   */
+  explode(x, y, { radius, damage, attacker, directTank = null, style = 'blast' }) {
     if (radius <= 0) return;
     const craterRadius = radius * EXPLOSION.carveScale;
-    this.terrain.carveCircle(x, y, craterRadius, { scorch: true });
-    this.spawnEffect(x, y, craterRadius, 'blast');
+    this.terrain.carveCircle(x, y, craterRadius, { scorch: style === 'blast' });
+    this.spawnEffect(x, y, craterRadius, style);
 
     for (const tank of this.tanks) {
       const amount = explosionDamage({ tank, x, y, radius, damage, direct: tank === directTank });
@@ -274,7 +332,7 @@ export class Game {
   spawnEffect(x, y, radius, style) {
     const { dirt, dirtDark, grass } = this.map.palette;
     this.explosions.push(new Explosion({ x, y, radius, style, dirtColors: [dirt, dirtDark, grass] }));
-    if (style === 'blast') this.shake = Math.min(14, this.shake + radius * 0.2);
+    if (style === 'blast' || style === 'iceBlast') this.shake = Math.min(14, this.shake + radius * 0.2);
   }
 
   /**
@@ -376,6 +434,8 @@ export class Game {
     for (const explosion of this.explosions) explosion.update(dt);
     this.explosions = this.explosions.filter((e) => !e.done);
     this.particles.update(dt);
+    for (const smoke of this.smokes) smoke.update(dt);
+    this.smokes = this.smokes.filter((smoke) => !smoke.done);
     for (const text of this.floatingTexts) text.update(dt);
     this.floatingTexts = this.floatingTexts.filter((t) => !t.done);
     this.shake = Math.max(0, this.shake - dt * 30);
@@ -432,8 +492,7 @@ export class Game {
       return;
     }
 
-    const growth = ((CHARGE.maxPower - CHARGE.minPower) / CHARGE.timeToFull) * dt;
-    tank.setPower(Math.min(CHARGE.maxPower, tank.power + growth));
+    tank.setPower(Math.min(CHARGE.maxPower, tank.power + this.chargeRate(tank) * dt));
 
     const held = input.isDown('Space') || pointer.down;
     if (!held) this.fire();
@@ -522,6 +581,7 @@ export class Game {
 
       const { gravityScale, windScale } = projectile.weapon;
       const from = projectile.step(dt, PHYSICS.gravity * gravityScale, this.wind.accel * windScale);
+      this.recordPath(projectile);
       const ignoreTank = projectile.age < PHYSICS.ownerSafeTime ? projectile.owner : null;
       const hit = traceSegment(from, projectile, {
         terrain: this.terrain,
@@ -539,6 +599,7 @@ export class Game {
       } else if (hit) {
         projectile.x = hit.x;
         projectile.y = hit.y;
+        this.recordPath(projectile, true);
         // impact вернёт true, если снаряд продолжает жить (отскок, качение, рытьё).
         projectile.alive = projectile.weapon.impact(this, projectile, hit) === true;
       } else if (isOutOfWorld(projectile, WORLD) || projectile.age > PHYSICS.maxFlightTime) {
@@ -586,6 +647,11 @@ export class Game {
   }
 
   finishTurn() {
+    // Заморозка держится весь следующий ход танка; дым — до конца следующего хода.
+    const shooter = this.currentTank;
+    if (shooter.frozen && shooter.frozenTurn < this.turn) shooter.frozen = false;
+    for (const smoke of this.smokes) if (smoke.turn < this.turn) smoke.fadeOut();
+
     if (this.shot) {
       const { shooter, damage } = this.shot;
       if (damage > 0) {

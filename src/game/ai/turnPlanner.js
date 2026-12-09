@@ -17,6 +17,7 @@ const VENT_VALUE = 21; // вулкан наносит 3 × 7
 const EDGE_MARGIN = 50; // не подъезжать к краю карты ближе, px
 const REPAIR_BELOW = 60; // чиниться, когда HP меньше этого
 const SHIELD_CHANCE = 0.6; // как часто ставить щит, когда есть угроза
+const BLIND_CHANCE = 0.35; // как часто пускать дым в открытого соперника
 
 /**
  * @returns {{weapon:object, angle?:number, power?:number, targetX?:number, drive?:number}}
@@ -56,6 +57,8 @@ function* planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
   if (skill('defend') && !tank.shield && threat && rng.next() < SHIELD_CHANCE) return { weapon: skill('defend') };
 
   if (open) {
+    // Дым на соперника — на его ход он «ослепнет».
+    if (skill('blind') && rng.next() < BLIND_CHANCE) return yield* aimWith(game, tank, skill('blind'), target, level);
     // На сопернике щит — сбить его самым дешёвым выстрелом, мощное не тратить.
     if (enemy.shield) {
       const cheap = [...attacks].reverse().find((w) => roleOf(w).aim === 'enemy');

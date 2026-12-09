@@ -8,7 +8,7 @@
 //   'none'   — целиться не нужно (Телепорт, Щит, Ремонт);
 //   'jump'   — прыжок танка;
 // blocked — оружие хорошо работает, даже когда соперник закрыт горой;
-// use     — для умений: 'escape' (сменить место), 'defend' (щит), 'heal' (ремонт);
+// use     — для умений: 'escape' (сменить место), 'defend' (щит), 'heal' (ремонт), 'blind' (дым на соперника);
 // draft   — ценность карточки в драфте, если она не равна value (умения ценнее, чем их «урон»).
 
 import { RULES } from '../../config.js';
@@ -27,6 +27,8 @@ const ROLES = {
   rocket: { value: 30, aim: 'enemy' },
   fireworks: { value: 30, aim: 'enemy' },
   shockwave: { value: 16, aim: 'enemy' },
+  iceShell: { value: 17, aim: 'enemy', draft: 22 },
+  smoke: { value: 0, aim: 'enemy', use: 'blind', draft: 14 },
   mound: { value: 6, aim: 'enemy' },
   lava: { value: 20, aim: 'enemy' },
   wall: { value: 5, aim: 'enemy' },

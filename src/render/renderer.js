@@ -7,7 +7,14 @@ import { RENDER, WORLD } from '../config.js';
 import { drawActor, drawTargetMarker } from './actorRenderer.js';
 import { Background } from './background.js';
 import { drawHazards } from './hazardRenderer.js';
-import { drawExplosion, drawFloatingText, drawParticles, drawProjectile } from './effectsRenderer.js';
+import {
+  drawExplosion,
+  drawFloatingText,
+  drawParticles,
+  drawProjectile,
+  drawShotTrail,
+  drawSmokeCloud,
+} from './effectsRenderer.js';
 import { WIN_MODE } from '../game/rules.js';
 import { drawTank } from './tankRenderer.js';
 import { drawWater } from './water.js';
@@ -25,6 +32,7 @@ export class Renderer {
     this.time = 0;
     this.background = null;
     this.shakeEnabled = true; // тряска экрана при взрывах (выключается в «Настройках»)
+    this.trailEnabled = true; // след прошлого выстрела (выключается в «Настройках»)
     this.backgroundGame = null;
   }
 
@@ -54,12 +62,21 @@ export class Renderer {
     drawHazards(ctx, game, 'ground', this.time);
 
     const weapon = game.currentTank.selectedWeapon;
+    const current = game.currentTank;
+    const blind = game.isAiming && game.isBlinded(current); // в дыму подсказок не видно
+
+    // След прошлого выстрела того, кто сейчас целится.
+    if (this.trailEnabled && game.isAiming && !blind && current.lastTrail && !current.destroyed) {
+      drawShotTrail(ctx, current.lastTrail, current.color, this.time);
+    }
+
     for (const tank of game.tanks) {
-      const active = tank === game.currentTank && game.isAiming;
+      const active = tank === current && game.isAiming;
       drawTank(ctx, tank, {
         active,
         charging: active && game.charging,
-        aimGuide: active && !weapon?.instant, // у телепорта и авиаудара нет прицела
+        aimGuide: active && !weapon?.instant && !blind, // у телепорта и авиаудара нет прицела
+        powerMark: !blind,
         ink: game.map.palette.ink, // цвет пунктира прицела (светлый на тёмной карте)
         damaged: game.mode === WIN_MODE.HP && tank.hp <= DAMAGED_HP, // дымит, когда здоровья мало
         time: this.time,
@@ -68,6 +85,7 @@ export class Renderer {
     for (const projectile of game.projectiles) drawProjectile(ctx, projectile);
     for (const explosion of game.explosions) drawExplosion(ctx, explosion);
     for (const actor of game.actors) drawActor(ctx, actor);
+    for (const smoke of game.smokes) drawSmokeCloud(ctx, smoke, this.time);
     drawHazards(ctx, game, 'sky', this.time);
 
     // Оружие с наведением кликом: показываем, куда упадёт.

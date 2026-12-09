@@ -1,6 +1,6 @@
 // Список всего оружия. Новое оружие = новый файл в этой папке + строка здесь + название в i18n.
-// В каждой партии каждое оружие встречается один раз. «На очки» — 24 вида (ровно 2 × 12),
-// в «Выживании» добавляется Ремонт — 25 видов, одно остаётся лишним (см. game/arsenal.js).
+// В каждой партии каждое оружие встречается один раз. «На очки» — 26 видов, в «Выживании»
+// добавляется Ремонт — 27. У игроков по 12, лишнее остаётся в стороне (см. game/arsenal.js).
 import { airstrike } from './airstrike.js';
 import { bouncer } from './bouncer.js';
 import { carpetBomb } from './carpetBomb.js';
@@ -11,6 +11,7 @@ import { fan5 } from './fan5.js';
 import { fireworks } from './fireworks.js';
 import { heavyShell } from './heavyShell.js';
 import { homing } from './homing.js';
+import { iceShell } from './iceShell.js';
 import { jump } from './jump.js';
 import { lava } from './lava.js';
 import { machineGun } from './machineGun.js';
@@ -25,6 +26,7 @@ import { shell } from './shell.js';
 import { shield } from './shield.js';
 import { shockwave } from './shockwave.js';
 import { sinkhole } from './sinkhole.js';
+import { smoke } from './smoke.js';
 import { teleport } from './teleport.js';
 import { wall } from './wall.js';
 
@@ -44,6 +46,8 @@ export const WEAPON_LIST = [
   rocket,
   fireworks,
   shockwave,
+  iceShell,
+  smoke,
   // земля
   mound,
   lava,

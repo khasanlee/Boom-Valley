@@ -15,6 +15,7 @@ const AFTER_DRIVE_THINK = 0.4; // после поездки думает нед�
 const DRAFT_DELAY = [0.5, 0.9]; // пауза перед выбором карточки, сек
 const FAST_PACE = 2.5; // «быстрый» темп: во столько раз быстрее думает, крутит ствол и набирает силу
 const PLAN_BUDGET_MS = 6; // сколько миллисекунд за кадр бот тратит на расчёт выстрела
+const SMOKE_NOISE = 2; // в дыму бот мажет во столько раз сильнее
 const SAME_SPOT = 25; // если ни один танк не сдвинулся больше чем на столько px — позиция та же, пристрелка продолжается
 
 const PHASE = {
@@ -114,7 +115,8 @@ export class Bot {
     this.timer = seconds;
     this.plan = null;
     this.tank.markerX = null;
-    this.planning = planTurn(this.game, this.tank, this.level, this.rng, { mayDrive: !this.drove });
+    const mayDrive = !this.drove && !this.tank.frozen; // замороженный танк не ездит
+    this.planning = planTurn(this.game, this.tank, this.level, this.rng, { mayDrive });
     this.ready = null;
   }
 
@@ -156,7 +158,8 @@ export class Bot {
   addMistakes(plan) {
     // Щит, ремонт, телепорт не целятся — пристрелку не двигают.
     const aims = plan.angle != null || plan.targetX != null;
-    const factor = aims ? this.zeroInFactor() : 1;
+    const blind = this.game.isBlinded(this.tank) ? SMOKE_NOISE : 1;
+    const factor = aims ? this.zeroInFactor() * blind : 1;
     const aimNoise = this.level.aimNoise * factor;
     const powerNoise = this.level.powerNoise * factor;
     const result = { ...plan };
@@ -214,9 +217,8 @@ export class Bot {
   }
 
   chargePower(dt) {
-    const { tank, plan } = this;
-    const growth = ((CHARGE.maxPower - CHARGE.minPower) / CHARGE.timeToFull) * dt;
-    tank.setPower(Math.min(plan.power, tank.power + growth));
+    const { game, tank, plan } = this;
+    tank.setPower(Math.min(plan.power, tank.power + game.chargeRate(tank) * dt));
     if (tank.power >= plan.power) this.fire();
   }
 

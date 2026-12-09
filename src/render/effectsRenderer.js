@@ -10,6 +10,7 @@ import { drawPixelText } from './pixelFont.js';
 const CREAM = '#f8f8f1';
 // Цвета взрыва: от края к центру.
 const BLAST_COLORS = ['#e8625a', '#ef9a5c', '#f6d58e', '#fffaf0'];
+const ICE_BLAST_COLORS = ['#7fb3c9', '#a9d3e6', '#d6ecf5', '#ffffff'];
 const SMOKE_COLOR = '#c5d3cc';
 const TELEPORT_COLORS = ['#7fd3e0', '#b48ce0', CREAM];
 
@@ -24,6 +25,8 @@ const TRAIL_COLORS = {
   icicle: '#ffffff',
   egg: '#f3ecdc',
   spark: '#f6d58e',
+  ice: '#d6ecf5',
+  smoke: '#a9b5ae',
 };
 
 const SPARK_COLORS = ['#e8625a', '#f6d58e', '#7fd3e0', '#b48ce0', '#82b089'];
@@ -47,6 +50,17 @@ const LOOKS = {
   bomblet: (ctx, x, y) => {
     pixelRect(ctx, x - 1, y - 1, 3, 3, OUTLINE_COLOR);
     pixelRect(ctx, x - 1, y - 1, 1, 1, '#8d9993');
+  },
+  ice: (ctx, x, y) => {
+    drawBall(ctx, x, y, 2, '#4c6170', '#ffffff');
+    pixelRect(ctx, x - 1, y, 3, 1, '#a9d3e6');
+    pixelRect(ctx, x, y - 1, 1, 3, '#d6ecf5');
+  },
+  smoke: (ctx, x, y, projectile) => {
+    drawBall(ctx, x, y, 2, OUTLINE_COLOR, '#c5d3cc');
+    pixelRect(ctx, x, y, 1, 1, '#8d9993');
+    // Шашка дымит на лету.
+    if ((projectile.age * 10) % 2 < 1) pixelRect(ctx, x - 1, y - 3, 2, 1, '#c5d3cc');
   },
   homing: (ctx, x, y) => {
     drawBall(ctx, x, y, 2, OUTLINE_COLOR, '#7fd3e0');
@@ -172,10 +186,12 @@ export function drawExplosion(ctx, explosion) {
   const radius = toPx(explosion.radius);
 
   if (explosion.style === 'blast') drawBlast(ctx, x, y, radius, t);
+  else if (explosion.style === 'iceBlast') drawBlast(ctx, x, y, radius, t, ICE_BLAST_COLORS);
   else if (explosion.style === 'dust') drawDust(ctx, x, y, radius, t);
   else if (explosion.style === 'teleport') drawTeleport(ctx, x, y, radius, t);
   else if (explosion.style === 'wave') drawWave(ctx, x, y, radius, t);
   else if (explosion.style === 'shield') drawShieldBreak(ctx, x, y, radius, t);
+  else if (explosion.style === 'frost') drawFrost(ctx, x, y, radius, t);
 
   ctx.save();
   for (const p of explosion.particles) {
@@ -196,14 +212,14 @@ function drawShieldBreak(ctx, x, y, radius, t) {
   ctx.restore();
 }
 
-function drawBlast(ctx, x, y, radius, t) {
+function drawBlast(ctx, x, y, radius, t, colors = BLAST_COLORS) {
   if (t < 0.5) {
-    // Огненный шар: концентрические круги, центр сжимается.
+    // Огненный (или ледяной) шар: концентрические круги, центр сжимается.
     const r = radius * (0.5 + 0.65 * easeOutCubic(Math.min(1, t * 2.2)));
-    pixelCircle(ctx, x, y, r, BLAST_COLORS[0]);
-    pixelCircle(ctx, x, y, r * 0.75, BLAST_COLORS[1]);
-    pixelCircle(ctx, x, y, r * 0.5, BLAST_COLORS[2]);
-    pixelCircle(ctx, x, y, r * 0.3 * (1 - t * 2), BLAST_COLORS[3]);
+    pixelCircle(ctx, x, y, r, colors[0]);
+    pixelCircle(ctx, x, y, r * 0.75, colors[1]);
+    pixelCircle(ctx, x, y, r * 0.5, colors[2]);
+    pixelCircle(ctx, x, y, r * 0.3 * (1 - t * 2), colors[3]);
     pixelRing(ctx, x, y, r + 1, OUTLINE_COLOR);
   } else if (t < 1) {
     // Облачко дыма, которое тает.
@@ -212,6 +228,28 @@ function drawBlast(ctx, x, y, radius, t) {
     pixelCircle(ctx, x, y - Math.round((t - 0.5) * 10), radius * (1.1 - (t - 0.5)), SMOKE_COLOR);
     ctx.restore();
   }
+}
+
+/** Ледяная звезда: шесть лучей инея расходятся из точки удара и тают. */
+function drawFrost(ctx, x, y, radius, t) {
+  ctx.save();
+  ctx.globalAlpha = 1 - t * t;
+  const reach = radius * (0.35 + 0.65 * easeOutCubic(t));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const ex = x + Math.cos(a) * reach;
+    const ey = y + Math.sin(a) * reach;
+    pixelLine(ctx, x, y, ex, ey, '#a9d3e6', 1);
+    // Веточки у конца луча.
+    for (const side of [-0.6, 0.6]) {
+      const bx = x + Math.cos(a) * reach * 0.65;
+      const by = y + Math.sin(a) * reach * 0.65;
+      pixelLine(ctx, bx, by, bx + Math.cos(a + side) * reach * 0.25, by + Math.sin(a + side) * reach * 0.25, '#d6ecf5', 1);
+    }
+    pixelRect(ctx, ex, ey, 1, 1, '#ffffff');
+  }
+  pixelCircle(ctx, x, y, 2 + (1 - t) * 3, '#ffffff');
+  ctx.restore();
 }
 
 /** Облако пыли (Насыпь): мягкое, без огня. */
@@ -241,6 +279,53 @@ function drawWave(ctx, x, y, radius, t) {
   ctx.globalAlpha = 1 - t;
   pixelRing(ctx, x, y, radius * (0.3 + easeOutCubic(t) * 1.1), CREAM);
   pixelRing(ctx, x, y, radius * (0.2 + easeOutCubic(t) * 0.8), '#c5d3cc');
+  ctx.restore();
+}
+
+/** Облако Дымовой завесы: тёмные клубки снизу, светлые сверху, всё медленно колышется. */
+export function drawSmokeCloud(ctx, smoke, time) {
+  const strength = smoke.strength;
+  if (strength <= 0) return;
+  ctx.save();
+  const layers = [
+    { color: '#7f8b85', alpha: 0.75, shift: 2, scale: 1 },
+    { color: '#a9b5ae', alpha: 0.75, shift: 0, scale: 0.92 },
+    { color: '#c5d3cc', alpha: 0.6, shift: -2, scale: 0.7 },
+  ];
+  for (const layer of layers) {
+    ctx.globalAlpha = layer.alpha * strength;
+    for (const puff of smoke.puffs) {
+      const wobble = Math.sin(time * 0.9 + puff.phase);
+      const px = toPx(smoke.x + puff.dx) + Math.round(wobble * 1.5);
+      const py = toPx(smoke.y + puff.dy) + layer.shift + Math.round(Math.cos(time * 0.7 + puff.phase));
+      const r = toPx(puff.size) * layer.scale * (0.5 + 0.5 * strength) + wobble * 0.6;
+      pixelCircle(ctx, px, py, r, layer.color);
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * След прошлого выстрела: редкий пунктир по пути каждого снаряда и крестик там, где он упал.
+ * @param {Array<Array<{x:number, y:number}>>} paths
+ */
+export function drawShotTrail(ctx, paths, color, time) {
+  ctx.save();
+  // Пунктир еле заметно «бежит» вперёд — видно, в какую сторону летел снаряд.
+  const offset = Math.floor(time * 3) % 2;
+  for (const path of paths) {
+    ctx.globalAlpha = 0.8;
+    for (let i = offset; i < path.length - 1; i += 2) pixelRect(ctx, toPx(path[i].x), toPx(path[i].y), 1, 1, color);
+    const end = path[path.length - 1];
+    if (path.length < 2 || toPx(end.y) < 0) continue;
+    const x = toPx(end.x);
+    const y = toPx(end.y);
+    ctx.globalAlpha = 0.85;
+    for (let d = -2; d <= 2; d++) {
+      pixelRect(ctx, x + d, y + d, 1, 1, color);
+      pixelRect(ctx, x + d, y - d, 1, 1, color);
+    }
+  }
   ctx.restore();
 }
 

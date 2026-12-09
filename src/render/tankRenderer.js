@@ -9,6 +9,7 @@ import { TANK_SPRITE_HEIGHT, TANK_SPRITE_WIDTH, getTankSprite } from './sprites/
 
 const WRECK_COLORS = { color: '#8d9993', dark: '#6c7772', light: '#a8b3ad' }; // подбитый танк
 const FLASH_COLORS = { color: '#f8f8f1', dark: '#d9d6c8', light: '#ffffff' }; // вспышка при попадании
+const ICE_COLORS = { color: '#bfe3ef', dark: '#8fc3d6', light: '#ffffff' }; // замороженный танк
 const RECOIL = 0.3; // на какую долю ствол уходит назад при выстреле
 const CREAM = '#f8f8f1';
 const TILT_STEP = 0.15; // наклон корпуса ступеньками — повёрнутый пиксель-арт так выглядит аккуратнее
@@ -16,16 +17,23 @@ const TILT_STEP = 0.15; // наклон корпуса ступеньками �
 /**
  * @param {CanvasRenderingContext2D} ctx холст низкого разрешения
  * @param {import('../entities/tank.js').Tank} tank
- * @param {{active:boolean, charging:boolean, aimGuide:boolean, time:number}} options
+ * @param {{active:boolean, charging:boolean, aimGuide:boolean, powerMark:boolean, time:number}} options
  *   active — этот танк сейчас ходит; charging — игрок набирает силу;
- *   aimGuide — показывать пунктир прицела (нет у оружия без ствола: телепорт, авиаудар)
+ *   aimGuide — показывать пунктир прицела (нет у оружия без ствола: телепорт, авиаудар);
+ *   powerMark — метка силы прошлого выстрела на шкале (в дыму её нет)
  */
-export function drawTank(ctx, tank, { active, charging, aimGuide = true, ink = OUTLINE_COLOR, damaged = false, time }) {
+export function drawTank(
+  ctx,
+  tank,
+  { active, charging, aimGuide = true, powerMark = true, ink = OUTLINE_COLOR, damaged = false, time },
+) {
   // После попадания танк пару раз мигает светлым.
   const flash = tank.hitFlash > 0 && Math.floor(tank.hitFlash * 16) % 2 === 0;
   const colors = flash ? FLASH_COLORS : tank.destroyed ? WRECK_COLORS : tank;
-  drawBarrel(ctx, tank, colors);
+  const frozen = tank.frozen && !tank.destroyed && !flash;
+  drawBarrel(ctx, tank, frozen ? ICE_COLORS : colors);
   drawBody(ctx, tank, colors);
+  if (frozen) drawIce(ctx, tank, time);
   if (tank.shield && !tank.destroyed) drawShield(ctx, tank, time);
 
   if (tank.destroyed) {
@@ -36,7 +44,7 @@ export function drawTank(ctx, tank, { active, charging, aimGuide = true, ink = O
   if (!active) return;
 
   if (aimGuide) drawAimGuide(ctx, tank, charging, ink);
-  if (charging) drawChargeBar(ctx, tank);
+  if (charging) drawChargeBar(ctx, tank, powerMark);
   else drawTurnMarker(ctx, tank, time);
 }
 
@@ -60,6 +68,37 @@ function drawBody(ctx, tank, colors) {
   ctx.translate(toPx(tank.x), toPx(tank.y));
   if (tilt !== 0) ctx.rotate(tilt);
   ctx.drawImage(sprite, -Math.floor(TANK_SPRITE_WIDTH / 2), -TANK_SPRITE_HEIGHT);
+  ctx.restore();
+}
+
+/** Лёд на замороженном танке: корпус под голубой коркой, снизу сосульки, по корке пробегает искра. */
+function drawIce(ctx, tank, time) {
+  const tilt = Math.round(tank.tilt / TILT_STEP) * TILT_STEP;
+  ctx.save();
+  ctx.translate(toPx(tank.x), toPx(tank.y));
+  if (tilt !== 0) ctx.rotate(tilt);
+  ctx.globalAlpha = 0.85;
+  ctx.drawImage(getTankSprite(ICE_COLORS, '#4c6170'), -Math.floor(TANK_SPRITE_WIDTH / 2), -TANK_SPRITE_HEIGHT);
+  ctx.globalAlpha = 1;
+  const half = Math.floor(TANK_SPRITE_WIDTH / 2);
+  // Снежная шапка по верху корпуса и сосульки под ним.
+  pixelRect(ctx, -half + 3, -TANK_SPRITE_HEIGHT + 3, 15, 1, '#ffffff');
+  pixelRect(ctx, -3, -TANK_SPRITE_HEIGHT + 1, 5, 1, '#ffffff');
+  for (const [dx, length] of [[-half + 3, 3], [-4, 4], [1, 2], [half - 5, 3]]) {
+    pixelRect(ctx, dx - 1, 0, 3, 1, '#4c6170');
+    pixelRect(ctx, dx, 0, 1, length, '#4c6170');
+    pixelRect(ctx, dx, 0, 1, length - 1, '#ffffff');
+  }
+  // Искра: раз в пару секунд вспыхивает в новом месте корки.
+  const step = Math.floor(time * 0.8);
+  const glint = (time * 0.8) % 1;
+  if (glint < 0.25) {
+    const gx = ((step * 7) % (TANK_SPRITE_WIDTH - 6)) - half + 3;
+    const gy = -3 - ((step * 3) % (TANK_SPRITE_HEIGHT - 5));
+    pixelRect(ctx, gx, gy, 1, 1, '#ffffff');
+    pixelRect(ctx, gx - 1, gy, 3, 1, '#ffffff');
+    pixelRect(ctx, gx, gy - 1, 1, 3, '#ffffff');
+  }
   ctx.restore();
 }
 
@@ -126,7 +165,7 @@ function drawAimGuide(ctx, tank, charging, ink) {
 }
 
 /** Шкала силы над танком, пока игрок держит кнопку. */
-function drawChargeBar(ctx, tank) {
+function drawChargeBar(ctx, tank, powerMark) {
   const width = 26;
   const height = 4;
   const x = toPx(tank.x) - width / 2;
@@ -139,7 +178,7 @@ function drawChargeBar(ctx, tank) {
   pixelRect(ctx, x, y, Math.max(1, Math.round(width * share)), height, fill);
 
   // Метка силы прошлого выстрела.
-  if (tank.lastPower !== null) {
+  if (powerMark && tank.lastPower !== null) {
     const mx = x + Math.round((width * tank.lastPower) / CHARGE.maxPower);
     pixelRect(ctx, mx, y - 2, 1, height + 4, OUTLINE_COLOR);
   }

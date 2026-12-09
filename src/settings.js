@@ -14,6 +14,9 @@ export const BOT_LEVEL = { EASY: 'easy', MEDIUM: 'medium', HARD: 'hard' };
 /** Тряска экрана при взрывах. */
 export const SHAKE = { ON: 'on', OFF: 'off' };
 
+/** След прошлого выстрела — пунктир, куда улетел твой прошлый снаряд. */
+export const TRAIL = { ON: 'on', OFF: 'off' };
+
 /** Темп бота: «быстрый» меньше думает и быстрее крутит ствол. */
 export const BOT_PACE = { NORMAL: 'normal', FAST: 'fast' };
 
@@ -26,6 +29,7 @@ const DEFAULTS = {
   weaponMode: WEAPON_MODE.DRAFT,
   mapId: MAPS[0].id,
   shake: SHAKE.ON,
+  trail: TRAIL.ON,
   botPace: BOT_PACE.NORMAL,
 };
 
@@ -37,6 +41,7 @@ const ALLOWED = {
   weaponMode: Object.values(WEAPON_MODE),
   mapId: [...MAPS.map((map) => map.id), RANDOM_MAP],
   shake: Object.values(SHAKE),
+  trail: Object.values(TRAIL),
   botPace: Object.values(BOT_PACE),
 };
 

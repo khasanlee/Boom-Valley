@@ -34,6 +34,9 @@ export class Tank {
     this.selectedWeapon = null;
     this.movesLeft = moves;
     this.shield = false; // щит: поглотит следующий урон
+    this.frozen = false; // заморожен Ледяным снарядом: не ездит, сила набирается медленнее
+    this.frozenTurn = 0; // в какой ход заморозили (оттаивает в конце своего следующего хода)
+    this.lastTrail = null; // след прошлого выстрела: список путей снарядов [[{x, y}, …], …]
     this.isBot = false; // танком управляет компьютер
     this.markerX = null; // куда бот навёл самолёт — для маркера цели
     this.recoil = 0; // отдача ствола после выстрела: 1 → 0 (только картинка)

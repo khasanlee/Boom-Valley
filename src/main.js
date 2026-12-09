@@ -29,7 +29,7 @@ import { MenuScene } from './ui/art/menuScene.js';
 import { Screens } from './ui/screens.js';
 import { SettingsScreen } from './ui/settingsScreen.js';
 import { Topbar } from './ui/topbar.js';
-import { BOT_PACE, OPPONENT, SHAKE, loadSettings, saveSettings } from './settings.js';
+import { BOT_PACE, OPPONENT, SHAKE, TRAIL, loadSettings, saveSettings } from './settings.js';
 
 installWoodArt(); // деревянные таблички для кнопок и панелей
 
@@ -57,6 +57,7 @@ function newGame() {
 /** Настройки, которые действуют прямо во время партии. */
 function applyGameSettings() {
   renderer.shakeEnabled = settings.shake === SHAKE.ON;
+  renderer.trailEnabled = settings.trail === TRAIL.ON;
   if (bot) bot.fast = settings.botPace === BOT_PACE.FAST;
 }
 
