@@ -10,6 +10,7 @@ import { drawHazards } from './hazardRenderer.js';
 import {
   drawExplosion,
   drawFloatingText,
+  drawMines,
   drawParticles,
   drawProjectile,
   drawShotTrail,
@@ -60,6 +61,7 @@ export class Renderer {
     this.background.draw(ctx);
     ctx.drawImage(game.terrain.canvas, 0, 0, WIDTH, HEIGHT);
     drawHazards(ctx, game, 'ground', this.time);
+    drawMines(ctx, game.mines);
 
     const weapon = game.currentTank.selectedWeapon;
     const current = game.currentTank;

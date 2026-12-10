@@ -28,7 +28,7 @@ const ROLES = {
   shockwave: { value: 16, aim: 'enemy' },
   smoke: { value: 0, aim: 'enemy', use: 'blind', draft: 14 },
   mound: { value: 6, aim: 'enemy' },
-  lava: { value: 20, aim: 'enemy' },
+  mine: { value: 14, aim: 'enemy', draft: 18 },
   wall: { value: 5, aim: 'enemy' },
   sinkhole: { value: 22, aim: 'enemy' },
   megaBomb: { value: 58, aim: 'enemy' },

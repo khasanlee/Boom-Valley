@@ -198,9 +198,28 @@ body.is-aiming #game-canvas {
   text-shadow: var(--pixel-outline);
 }
 
-.moves {
-  letter-spacing: 4px;
-  color: var(--player-color);
+.fuel {
+  position: relative;
+  width: 80px;
+  height: 14px;
+  margin: 6px 0 5px;
+  border: 2px solid #2a160c;
+  background: #3a2416;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Заливка цветом игрока, поделённая на деления — как шкала в пиксель-арте. */
+.fuel-fill {
+  display: block;
+  height: 100%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 6px, rgba(42, 22, 12, 0.55) 6px 8px),
+    linear-gradient(var(--player-color), var(--player-color));
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+
+.fuel.is-empty {
+  opacity: 0.6;
 }
 
 .wind-arrow {

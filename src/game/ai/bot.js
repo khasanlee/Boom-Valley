@@ -2,7 +2,7 @@
 // Ход бота: «думает» → выбирает оружие → плавно поворачивает ствол → набирает силу → стреляет.
 // Что именно сделать, решает turnPlanner.js; здесь — только как это сыграть на экране.
 
-import { CHARGE } from '../../config.js';
+import { CHARGE, MOVE } from '../../config.js';
 import { createRandom } from '../../core/random.js';
 import { DRAFT_PHASE } from '../draft.js';
 import { pickDraftCard } from './draftPicker.js';
@@ -139,7 +139,7 @@ export class Bot {
     const { game, tank } = this;
     if (plan.drive) {
       this.drove = true;
-      if (game.startDrive(plan.drive)) {
+      if (game.startDrive(plan.drive, { distance: MOVE.botDistance })) {
         this.phase = PHASE.DRIVE;
         return;
       }

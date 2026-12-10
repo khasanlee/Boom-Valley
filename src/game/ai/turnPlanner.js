@@ -80,7 +80,7 @@ function* planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
   if (overWall) return yield* aimWith(game, tank, overWall, target, level);
 
   // Отъехать, чтобы открыть линию огня.
-  if (level.drives && mayDrive && tank.movesLeft > 0) {
+  if (level.drives && mayDrive && tank.fuel >= MOVE.botDistance / 2) {
     const dir = pickDriveDirection(game, tank);
     if (dir) return { drive: dir };
   }
@@ -122,13 +122,19 @@ function planJump(game, tank) {
   return { angle: toCenter > 0 ? 70 : 110, power: 42 };
 }
 
-/** Куда отъехать: туда, где земля выше (оттуда лучше видно), и не в зыбучий песок. */
+/** Куда отъехать: туда, где земля выше (оттуда лучше видно), не в зыбучий песок и не через мины. */
 function pickDriveDirection(game, tank) {
   const sand = game.hazards.find((h) => h.type === 'quicksand');
+  const distance = Math.min(MOVE.botDistance, tank.fuel);
+  const reach = TANK.width / 2 + 4;
   const options = [-1, 1]
-    .map((dir) => ({ dir, x: tank.x + dir * MOVE.distance }))
+    .map((dir) => ({ dir, x: tank.x + dir * distance }))
     .filter(({ x }) => x > EDGE_MARGIN && x < game.terrain.width - EDGE_MARGIN)
-    .filter(({ x }) => !sand?.patches.some((p) => p.active && Math.abs(p.x - x) < p.half + TANK.width / 2));
+    .filter(({ x }) => !sand?.patches.some((p) => p.active && Math.abs(p.x - x) < p.half + TANK.width / 2))
+    .filter(({ x }) => {
+      const [from, to] = [Math.min(tank.x, x) - reach, Math.max(tank.x, x) + reach];
+      return !game.mines.some((m) => m.x > from && m.x < to);
+    });
   if (options.length === 0) return 0;
   options.sort((a, b) => game.terrain.surfaceY(a.x) - game.terrain.surfaceY(b.x));
   return options[0].dir;

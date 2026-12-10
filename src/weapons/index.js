@@ -12,10 +12,10 @@ import { fireworks } from './fireworks.js';
 import { heavyShell } from './heavyShell.js';
 import { homing } from './homing.js';
 import { jump } from './jump.js';
-import { lava } from './lava.js';
 import { machineGun } from './machineGun.js';
 import { megaBomb } from './megaBomb.js';
 import { meteors } from './meteors.js';
+import { mine } from './mine.js';
 import { mole } from './mole.js';
 import { mound } from './mound.js';
 import { repair } from './repair.js';
@@ -46,7 +46,7 @@ export const WEAPON_LIST = [
   smoke,
   // земля
   mound,
-  lava,
+  mine,
   wall,
   sinkhole,
   // мощные

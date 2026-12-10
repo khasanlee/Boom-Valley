@@ -9,7 +9,7 @@ import { clamp, degToRad } from '../core/math.js';
 const MAX_TILT = 0.45; // максимальный наклон корпуса на склоне, радианы
 
 export class Tank {
-  constructor({ id, nameKey, color, dark, light, x, angle, power, hp, moves }) {
+  constructor({ id, nameKey, color, dark, light, x, angle, power, hp, fuel }) {
     this.id = id;
     this.nameKey = nameKey;
     this.color = color;
@@ -32,7 +32,7 @@ export class Tank {
     this.destroyed = false;
     this.arsenal = []; // оставшееся оружие (одно оружие = один ход)
     this.selectedWeapon = null;
-    this.movesLeft = moves;
+    this.fuel = fuel; // сколько пикселей ещё можно проехать за партию
     this.shield = false; // щит: поглотит следующий урон
     this.lastTrail = null; // след прошлого выстрела: список путей снарядов [[{x, y}, …], …]
     this.isBot = false; // танком управляет компьютер

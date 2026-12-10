@@ -3,8 +3,8 @@
 // Партия проходит через состояния:
 //   draft     — игроки по очереди выбирают оружие (если выбран драфт);
 //   aiming    — игрок наводит ствол мышью, набирает силу (Пробел / левая кнопка),
-//               меняет оружие (Q / E, колесо) или едет (A / D);
-//   moving    — танк едет;
+//               меняет оружие (Q / E, колесо) или едет (держит A / D);
+//   moving    — танк едет и тратит топливо;
 //   flying    — оружие работает: летят снаряды, летит самолёт, идут отложенные события;
 //   resolving — взрывы отыгрываются, танки падают; затем ход переходит к сопернику;
 //   gameOver  — партия закончена, показываются итоги.
@@ -13,6 +13,7 @@ import { CHARGE, EXPLOSION, MOVE, PHYSICS, PLAYERS, RENDER, RULES, TANK, TIMING,
 import { mixHex } from '../core/color.js';
 import { degToRad } from '../core/math.js';
 import { Explosion } from '../entities/explosion.js';
+import { MINE, Mine } from '../entities/mine.js';
 import { FloatingText } from '../entities/floatingText.js';
 import { Particles } from '../entities/particles.js';
 import { Projectile } from '../entities/projectile.js';
@@ -75,7 +76,7 @@ export class Game {
           ...player,
           x: spawnXs[player.id],
           hp: RULES.startHp,
-          moves: RULES.movesPerPlayer,
+          fuel: MOVE.fuel,
         }),
     );
     for (const tank of this.tanks) tank.placeOnGround(this.terrain);
@@ -98,6 +99,7 @@ export class Game {
     this.dustColors = [mixHex(dirt, '#ffffff', 0.2), mixHex(dirtDark, '#ffffff', 0.15), mixHex(dirt, '#ffffff', 0.4)];
     this.airborne = new Set(); // танки, которые сейчас падают или летят в прыжке — для пыли при приземлении
     this.smokes = []; // облака Дымовой завесы (entities/smokeCloud.js)
+    this.mines = []; // мины на земле (entities/mine.js)
 
     this.currentIndex = 0;
     this.turn = 1;
@@ -178,7 +180,7 @@ export class Game {
    */
   fire(options = {}) {
     const tank = this.currentTank;
-    if (!this.isAiming || !tank.selectedWeapon) return;
+    if (!this.isAiming || !tank.selectedWeapon || tank.destroyed) return;
 
     const weapon = tank.takeSelectedWeapon();
     tank.stats.shots += 1;
@@ -211,16 +213,24 @@ export class Game {
     if (this.isAiming && !this.charging) this.currentTank.selectWeapon(weapon);
   }
 
-  /** Начать поездку влево (-1) или вправо (1). Если ехать некуда — движение не тратится. */
-  startDrive(dir) {
+  /**
+   * Начать поездку влево (-1) или вправо (1). Топливо тратится по пикселю пути.
+   * hold — едет, пока игрок держит клавишу; иначе — ровно distance пикселей (так ездит бот).
+   */
+  startDrive(dir, { distance = Infinity, hold = false } = {}) {
     const tank = this.currentTank;
-    if (!this.isAiming || this.charging || tank.movesLeft <= 0) return false;
+    if (!this.isAiming || this.charging || tank.fuel < 1) return false;
     if (!tank.stepHorizontally(dir, this.terrain, true)) return false;
 
-    tank.movesLeft -= 1;
-    this.drive = { dir, remaining: MOVE.distance, progress: 0 };
+    this.drive = { dir, remaining: distance, progress: 0, hold, travelled: 0 };
     this.state = GAME_STATE.MOVING;
     return true;
+  }
+
+  /** Держит ли игрок клавишу езды в эту сторону. */
+  isDriveKeyDown(dir) {
+    const { input } = this;
+    return dir < 0 ? input.isDown('KeyA') || input.isDown('ArrowLeft') : input.isDown('KeyD') || input.isDown('ArrowRight');
   }
 
   // ─── Инструменты для оружия (вызываются из файлов в папке weapons) ───
@@ -309,6 +319,40 @@ export class Game {
       if (amount > 0) this.applyDamage(tank, amount, attacker);
     }
     for (const hazard of this.hazards) hazard.onExplosion?.(this, x, y, radius, attacker);
+    // Мины рядом с взрывом подрываются следом.
+    for (const mine of this.mines) {
+      if (mine.fuse === null && Math.hypot(mine.x - x, mine.y - y) < craterRadius + 4) mine.fuse = MINE.chainDelay;
+    }
+  }
+
+  // ─── Мины ───
+
+  /** Положить мину на землю. Упала прямо на танк — взрывается сразу. */
+  placeMine(x, y, owner) {
+    const mine = new Mine({ x, y: this.terrain.surfaceY(x, y - 8), owner });
+    const tank = this.tanks.find((t) => mine.touchedBy(t));
+    if (tank) this.blowMine(mine, tank);
+    else this.mines.push(mine);
+  }
+
+  /** Взрыв мины. directTank — танк, который на неё наехал (получает полный урон). */
+  blowMine(mine, directTank = null) {
+    this.mines = this.mines.filter((m) => m !== mine);
+    this.explode(mine.x, mine.y - 3, { radius: MINE.radius, damage: MINE.damage, attacker: mine.owner, directTank });
+  }
+
+  updateMines(dt) {
+    if (this.mines.length === 0) return;
+    for (const mine of [...this.mines]) {
+      mine.update(dt, this.terrain);
+      if (mine.gone) {
+        this.mines = this.mines.filter((m) => m !== mine);
+        continue;
+      }
+      const tank = this.tanks.find((t) => !t.jumping && mine.touchedBy(t));
+      if (tank) this.blowMine(mine, tank);
+      else if (mine.fuse !== null && mine.fuse <= 0) this.blowMine(mine);
+    }
   }
 
   /** Только картинка, без урона и воронки: style — см. entities/explosion.js. */
@@ -412,8 +456,13 @@ export class Game {
       if (fallHeight > 0 && this.state !== GAME_STATE.MOVING) this.applyFallDamage(tank, fallHeight);
       this.checkLanding(tank, fallHeight);
     }
+    this.updateMines(dt);
     for (const hazard of this.hazards) hazard.update?.(dt);
     this.checkTanksOnHazards();
+    // Танк подорвался на мине в свой ход (не во время выстрела) — партия могла закончиться.
+    if (this.state === GAME_STATE.AIMING && this.mode === WIN_MODE.HP && this.isMatchOver() && this.isSettled()) {
+      this.endMatch();
+    }
     for (const explosion of this.explosions) explosion.update(dt);
     this.explosions = this.explosions.filter((e) => !e.done);
     this.particles.update(dt);
@@ -438,8 +487,9 @@ export class Game {
     if (pointer.inside) tank.aimAt(pointer.x, pointer.y);
 
     // Нажатия считываем всегда, чтобы они не «копились» на потом.
-    const left = input.consumePressed('KeyA') | input.consumePressed('ArrowLeft');
-    const right = input.consumePressed('KeyD') | input.consumePressed('ArrowRight');
+    for (const code of ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight']) input.consumePressed(code);
+    const left = this.isDriveKeyDown(-1);
+    const right = this.isDriveKeyDown(1);
     const prev = input.consumePressed('KeyQ');
     const next = input.consumePressed('KeyE');
     const wheel = pointer.consumeWheel();
@@ -450,8 +500,8 @@ export class Game {
       // Смена оружия: Q / E или колесо мыши.
       if (prev || wheel < 0) tank.cycleWeapon(-1);
       if (next || wheel > 0) tank.cycleWeapon(1);
-      // Движение: A / ← — влево, D / → — вправо.
-      if ((left || right) && this.startDrive(left ? -1 : 1)) return;
+      // Движение: держи A / ← — влево, D / → — вправо.
+      if (left !== right && this.startDrive(left ? -1 : 1, { hold: true })) return;
     }
     if (!weapon) return;
 
@@ -486,15 +536,22 @@ export class Game {
     const tank = this.currentTank;
     const drive = this.drive;
 
+    // Отпустил клавишу или кончилось топливо — остановиться.
+    if ((drive.hold && !this.isDriveKeyDown(drive.dir)) || tank.fuel < 1 || tank.destroyed) drive.remaining = 0;
+
     // Пока танк падает с обрыва — ждём приземления.
     if (!tank.falling && drive.remaining > 0) {
       drive.progress += MOVE.speed * dt;
-      while (drive.progress >= 1 && drive.remaining > 0) {
+      while (drive.progress >= 1 && drive.remaining > 0 && tank.fuel >= 1) {
         drive.progress -= 1;
         drive.remaining -= 1;
         if (!tank.stepHorizontally(drive.dir, this.terrain)) {
           drive.remaining = 0; // упёрлись в стену или край карты
-        } else if (drive.remaining % DUST_EVERY === 0 && !tank.falling) {
+          break;
+        }
+        tank.fuel -= 1;
+        drive.travelled += 1;
+        if (drive.travelled % DUST_EVERY === 0 && !tank.falling) {
           this.particles.trackDust(tank.x, tank.y, drive.dir, this.dustColors);
         }
         if (!tank.isSupported(this.terrain)) break; // съехали с обрыва — сначала упасть
@@ -627,7 +684,12 @@ export class Game {
 
   /** Всё успокоилось: взрывы отыграли, танки стоят на земле. */
   isSettled() {
-    return this.explosions.length === 0 && this.actors.length === 0 && this.tanks.every((t) => !t.falling);
+    return (
+      this.explosions.length === 0 &&
+      this.actors.length === 0 &&
+      this.tanks.every((t) => !t.falling) &&
+      this.mines.every((m) => m.fuse === null)
+    );
   }
 
   finishTurn() {

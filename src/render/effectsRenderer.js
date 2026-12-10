@@ -54,6 +54,11 @@ const LOOKS = {
     // Шашка дымит на лету.
     if ((projectile.age * 10) % 2 < 1) pixelRect(ctx, x - 1, y - 3, 2, 1, '#c5d3cc');
   },
+  mineShell: (ctx, x, y) => {
+    drawBall(ctx, x, y, 3, OUTLINE_COLOR, CREAM);
+    pixelRect(ctx, x - 1, y, 3, 1, '#e8625a'); // красная полоса — внутри мины
+  },
+  mine: (ctx, x, y) => drawMineBody(ctx, x, y + 1, '#e8625a', true),
   homing: (ctx, x, y) => {
     drawBall(ctx, x, y, 2, OUTLINE_COLOR, '#7fd3e0');
     pixelRect(ctx, x, y, 1, 1, '#b48ce0');
@@ -136,6 +141,27 @@ export function drawProjectile(ctx, projectile) {
     return;
   }
   (LOOKS[projectile.look] ?? LOOKS.ball)(ctx, x, y, projectile);
+}
+
+/**
+ * Мина: тёмный купол на ножках и огонёк сверху. (x, y) — низ мины.
+ * light — цвет огонька (цвет хозяина), lit — горит ли он сейчас.
+ */
+function drawMineBody(ctx, x, y, light, lit) {
+  pixelRect(ctx, x - 3, y - 2, 7, 2, OUTLINE_COLOR);
+  pixelRect(ctx, x - 2, y - 3, 5, 1, OUTLINE_COLOR);
+  pixelRect(ctx, x - 2, y - 2, 5, 1, '#8d9993');
+  pixelRect(ctx, x - 1, y - 2, 1, 1, '#c5d3cc'); // блик
+  pixelRect(ctx, x, y - 4, 1, 1, lit ? light : OUTLINE_COLOR);
+}
+
+/** Мины на земле: огонёк мигает цветом того, кто их поставил; перед взрывом мигает часто. */
+export function drawMines(ctx, mines) {
+  for (const mine of mines) {
+    const rate = mine.fuse !== null ? 12 : 1.2;
+    const lit = (mine.phase * rate) % 1 < (mine.fuse !== null ? 0.5 : 0.35);
+    drawMineBody(ctx, toPx(mine.x), toPx(mine.y), mine.owner.color, lit);
+  }
 }
 
 /** Круглое ядро со срезанными углами и бликом. r — «радиус» в пикселях холста. */
