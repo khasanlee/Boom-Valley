@@ -2,8 +2,12 @@
 //
 // Уровень:
 //   id, nameKey, goalKey     — название и задача (i18n);
-//   seed                     — зерно случайности: рельеф и камни на уровне всегда одни и те же;
-//   spawn                    — где стоят танки, доли ширины карты: [ты, соперник];
+//   spawn                    — где стоят танки, доли ширины карты: [ты, соперник]. Каждый запуск рельеф новый,
+//                              места чуть сдвигаются, а стороны могут поменяться (ты справа — соперник слева);
+//   layout                   — каким должен быть рельеф, чтобы уровень имел смысл (подбирается при запуске):
+//                              hill: [мин, макс] — насколько высшая точка между танками выше более высокого из них, px
+//                              (меньше 0 — между танками низина); flat — у соперника ровно: на ±70 px земля
+//                              отклоняется не больше чем на столько px; peakFromTop — вершина не выше столько px от верха;
 //   wind                     — ветер: { fixed: 0..1, against?: true } — постоянный (против тебя — дует в лицо),
 //                              { min, max } — каждый ход новый, сила в этих пределах, сторона случайная;
 //   player                   — твоё оружие (id из weapons/) и, если нужно, hp и fuel;
@@ -27,7 +31,7 @@ export const CHAPTER_HILLS = {
       id: 'hills-1',
       nameKey: 'arcade.hills.1',
       goalKey: 'arcade.hills.1.goal',
-      seed: 52,
+      layout: { hill: [-15, 15], flat: 10 },
       spawn: [0.16, 0.5],
       wind: { fixed: 0 },
       player: { arsenal: ['shell', 'shell', 'shell', 'shell', 'shell', 'shell'] },
@@ -38,7 +42,7 @@ export const CHAPTER_HILLS = {
       id: 'hills-2',
       nameKey: 'arcade.hills.2',
       goalKey: 'arcade.hills.2.goal',
-      seed: 4,
+      layout: { hill: [-15, 30] },
       spawn: [0.12, 0.62],
       wind: { fixed: 0.7, against: true },
       player: { arsenal: ['shell', 'shell', 'shell', 'shell', 'shell', 'heavyShell'] },
@@ -49,7 +53,7 @@ export const CHAPTER_HILLS = {
       id: 'hills-3',
       nameKey: 'arcade.hills.3',
       goalKey: 'arcade.hills.3.goal',
-      seed: 42,
+      layout: { hill: [130, 260], peakFromTop: 150 },
       spawn: [0.18, 0.72],
       wind: { min: 0, max: 0.3 },
       player: { arsenal: ['shell', 'shell', 'shell', 'shell', 'bouncer', 'homing', 'cluster'] },
@@ -60,7 +64,7 @@ export const CHAPTER_HILLS = {
       id: 'hills-4',
       nameKey: 'arcade.hills.4',
       goalKey: 'arcade.hills.4.goal',
-      seed: 19,
+      layout: { hill: [40, 110] },
       spawn: [0.14, 0.86],
       wind: { min: 0, max: 0.6 },
       player: { arsenal: ['shell', 'shell', 'heavyShell', 'fan3', 'fan5', 'bouncer', 'cluster', 'shield'] },
@@ -76,7 +80,7 @@ export const CHAPTER_HILLS = {
       id: 'hills-5',
       nameKey: 'arcade.hills.5',
       goalKey: 'arcade.hills.5.goal',
-      seed: 69,
+      layout: { hill: [-15, 35], flat: 12 },
       spawn: [0.2, 0.62],
       wind: { fixed: 0 },
       player: { arsenal: ['shell', 'shell', 'shell', 'shell', 'shell', 'shockwave'] },
@@ -88,7 +92,7 @@ export const CHAPTER_HILLS = {
       id: 'hills-6',
       nameKey: 'arcade.hills.6',
       goalKey: 'arcade.hills.6.goal',
-      seed: 20,
+      layout: { hill: [50, 120] },
       spawn: [0.14, 0.84],
       wind: { min: 0, max: 0.6 },
       player: {
@@ -110,7 +114,7 @@ export const CHAPTER_HILLS = {
       id: 'hills-7',
       nameKey: 'arcade.hills.7',
       goalKey: 'arcade.hills.7.goal',
-      seed: 10,
+      layout: { hill: [40, 100] },
       spawn: [0.14, 0.86],
       wind: { min: 0.75, max: 1 },
       player: {
@@ -130,7 +134,7 @@ export const CHAPTER_HILLS = {
       id: 'hills-8',
       nameKey: 'arcade.hills.8',
       goalKey: 'arcade.hills.8.goal',
-      seed: 5,
+      layout: { hill: [60, 130] },
       spawn: [0.12, 0.88],
       wind: { min: 0, max: 0.7 },
       player: {

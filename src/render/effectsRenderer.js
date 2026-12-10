@@ -12,7 +12,7 @@ const CREAM = '#f8f8f1';
 const BLAST_COLORS = ['#e8625a', '#ef9a5c', '#f6d58e', '#fffaf0'];
 const SMOKE_COLOR = '#c5d3cc';
 const TELEPORT_COLORS = ['#7fd3e0', '#b48ce0', CREAM];
-const TRAIL_ALPHA = 0.5; // прозрачность линии следа прошлого выстрела
+const TRAIL_ALPHA = 0.3; // прозрачность линии следа прошлого выстрела
 let trailLayer = null; // слой для следа — создаётся один раз под размер холста
 
 // След за снарядом: цвет по виду снаряда.

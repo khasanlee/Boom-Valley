@@ -216,6 +216,6 @@
   "arcade.hills.8": "Hill Commander",
   "arcade.hills.8.goal": "Chapter boss: 120 HP, shields, repair and a Meteor Shower. Plays like the hard bot.",
   "arcade.veteran": "Veteran",
-  "arcade.result.destroyed": "You were knocked out. Same setup every time — give it another go.",
+  "arcade.result.destroyed": "You were knocked out. Try again — the terrain will be new.",
   "arcade.result.survived": "You ran out of weapons and the opponent is still standing. You have to destroy it."
 }

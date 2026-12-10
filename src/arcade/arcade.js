@@ -1,7 +1,7 @@
 // Аркада: партия по уровню из главы (расклад, оружие, соперник, ветер) и её итог — пройден ли, сколько звёзд.
-// Сама игра та же (game/game.js), уровень только расставляет всё перед первым ходом.
+// Сама игра та же (game/game.js), уровень только подбирает рельеф и расставляет всё перед первым ходом.
 
-import { MOVE, WIND } from '../config.js';
+import { MOVE, WIND, WORLD } from '../config.js';
 import { createRandom } from '../core/random.js';
 import { Bot } from '../game/ai/bot.js';
 import { getBotLevel } from '../game/ai/levels.js';
@@ -9,6 +9,8 @@ import { Game } from '../game/game.js';
 import { WEAPON_MODE, WIN_MODE } from '../game/rules.js';
 import { getMap } from '../maps/index.js';
 import { WEAPONS, sortWeapons } from '../weapons/index.js';
+import { pickSpawns } from '../world/spawn.js';
+import { generateHeights } from '../world/terrainGenerator.js';
 import { CHAPTER_HILLS } from './chapterHills.js';
 import { recordStars } from './progress.js';
 
@@ -31,27 +33,91 @@ export function nextLevel(level) {
   return chapter.levels[index + 1] ?? null;
 }
 
+const LAYOUT_TRIES = 80; // сколько случайных раскладов перебрать в поисках подходящего уровню
+const SPAWN_JITTER = 0.03; // места танков каждый запуск сдвигаются на столько (доля ширины)
+const FLAT_REACH = 70; // «ровно у соперника» проверяется на столько px в обе стороны
+
 /**
- * Партия по уровню аркады.
+ * Партия по уровню аркады. Каждый запуск — новый рельеф, и стороны могут поменяться местами,
+ * но расклад всегда подходит уровню (см. layout в главе): перебираем случайные, пока не найдём.
  * @returns {{game: Game, bot: Bot|null}}
  */
-export function createArcadeGame(level, { input, pointer }) {
-  const { chapter, index } = findLevel(level.id);
-  const base = getMap(chapter.map);
-  const map = { ...base, spawnRanges: level.spawn.map((share) => [share, share]) };
-  const game = new Game({
-    map,
-    mode: WIN_MODE.HP,
-    weaponMode: WEAPON_MODE.RANDOM,
-    input,
-    pointer,
-    rng: createRandom(level.seed),
+export function createArcadeGame(level, { input, pointer, rng = createRandom() }) {
+  // Сначала грубо — по одной линии рельефа (быстро), полную партию строим только для подходящих.
+  let best = null;
+  for (let i = 0; i < LAYOUT_TRIES; i++) {
+    const plan = { seed: rng.int(1, 2 ** 30), flip: rng.next() < 0.5, jitter: level.spawn.map(() => rng.range(-SPAWN_JITTER, SPAWN_JITTER)) };
+    const map = levelMap(level, plan);
+    const heights = previewHeights(map, plan.seed);
+    const [youX, enemyX] = map.spawnRanges.map(([share]) => Math.round(share * WORLD.width));
+    const miss = layoutMiss((x) => heights[Math.max(0, Math.min(WORLD.width - 1, Math.round(x)))], youX, enemyX, level.layout);
+    if (!best || miss < best.miss) best = { plan, miss };
+    if (miss > 0) continue;
+    const game = buildGame(map, plan.seed, { input, pointer });
+    if (gameLayoutMiss(game, level.layout) === 0) return setupLevel(game, level);
+  }
+  return setupLevel(buildGame(levelMap(level, best.plan), best.plan.seed, { input, pointer }), level);
+}
+
+/** Карта уровня с местами танков для этого запуска. */
+function levelMap(level, { flip, jitter }) {
+  const { chapter } = findLevel(level.id);
+  const spawn = level.spawn.map((share, i) => {
+    const shifted = Math.min(0.95, Math.max(0.05, share + jitter[i]));
+    return flip ? 1 - shifted : shifted;
   });
+  return { ...getMap(chapter.map), spawnRanges: spawn.map((share) => [share, share]) };
+}
+
+/** Та же линия рельефа, что получит партия с этим зерном (тот же порядок случайных чисел, что в Game). */
+function previewHeights(map, seed) {
+  const rng = createRandom(seed);
+  const spawn = pickSpawns(map, rng);
+  return generateHeights(WORLD.width, WORLD.height, map.terrain, spawn, rng);
+}
+
+function buildGame(map, seed, { input, pointer }) {
+  return new Game({ map, mode: WIN_MODE.HP, weaponMode: WEAPON_MODE.RANDOM, input, pointer, rng: createRandom(seed) });
+}
+
+/** То же по настоящей партии — с камнями и площадками под танками. */
+function gameLayoutMiss(game, layout) {
+  const [you, enemy] = game.tanks;
+  return layoutMiss((x) => game.terrain.surfaceY(x), you.x, enemy.x, layout);
+}
+
+/**
+ * Насколько рельеф не подходит уровню: 0 — подходит, больше — хуже.
+ * @param {(x: number) => number} surface высота земли в точке x
+ */
+function layoutMiss(surface, youX, enemyX, layout = {}) {
+  const youY = surface(youX);
+  const enemyY = surface(enemyX);
+  let peakY = Infinity;
+  for (let x = Math.min(youX, enemyX) + 40; x < Math.max(youX, enemyX) - 40; x += 2) peakY = Math.min(peakY, surface(x));
+  const hill = Math.min(youY, enemyY) - peakY;
+  let flat = 0;
+  for (let d = -FLAT_REACH; d <= FLAT_REACH; d += 2) flat = Math.max(flat, Math.abs(surface(enemyX + d) - enemyY));
+
+  const outside = (value, [min, max]) => Math.max(0, min - value, value - max);
+  let miss = 0;
+  if (layout.hill) miss += outside(hill, layout.hill);
+  if (layout.flat !== undefined) miss += Math.max(0, flat - layout.flat);
+  if (layout.peakFromTop !== undefined) miss += Math.max(0, layout.peakFromTop - peakY);
+  return miss;
+}
+
+/** Расставить всё по уровню: оружие, соперник, ветер, мины. */
+function setupLevel(game, level) {
+  const { index } = findLevel(level.id);
   game.arcade = { level, number: index + 1, outcome: null };
 
   const [you, enemy] = game.tanks;
   setupTank(you, { ...level.player, nameKey: 'arcade.you' });
   game.currentIndex = 0; // первым всегда ходишь ты
+  const toEnemy = Math.sign(enemy.x - you.x);
+  you.setAngle(toEnemy > 0 ? 45 : 135);
+  enemy.setAngle(toEnemy > 0 ? 135 : 45);
 
   let bot = null;
   if (level.enemy.kind === 'dummy') {
@@ -61,7 +127,7 @@ export function createArcadeGame(level, { input, pointer }) {
     setupTank(enemy, { nameKey: 'player.bot', ...level.enemy });
   }
 
-  game.windRule = windRule(level.wind, Math.sign(enemy.x - you.x));
+  game.windRule = windRule(level.wind, toEnemy);
   game.rollWind();
   for (const dx of level.mines ?? []) {
     const x = enemy.x + dx;
