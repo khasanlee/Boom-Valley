@@ -69,7 +69,7 @@ export class Renderer {
 
     // След прошлого выстрела того, кто сейчас целится.
     if (this.trailEnabled && game.isAiming && !blind && current.lastTrail && !current.destroyed) {
-      drawShotTrail(ctx, current.lastTrail, current.color, this.time);
+      drawShotTrail(ctx, current.lastTrail, current.color, game.map.palette.ink);
     }
 
     for (const tank of game.tanks) {

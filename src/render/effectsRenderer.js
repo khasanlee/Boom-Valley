@@ -4,7 +4,7 @@
 
 import { OUTLINE_COLOR } from '../config.js';
 import { easeOutCubic } from '../core/math.js';
-import { pixelCircle, pixelLine, pixelRect, pixelRing, toPx } from './pixel.js';
+import { createLayer, pixelCircle, pixelLine, pixelRect, pixelRing, toPx } from './pixel.js';
 import { drawPixelText } from './pixelFont.js';
 
 const CREAM = '#f8f8f1';
@@ -12,6 +12,8 @@ const CREAM = '#f8f8f1';
 const BLAST_COLORS = ['#e8625a', '#ef9a5c', '#f6d58e', '#fffaf0'];
 const SMOKE_COLOR = '#c5d3cc';
 const TELEPORT_COLORS = ['#7fd3e0', '#b48ce0', CREAM];
+const TRAIL_ALPHA = 0.5; // прозрачность линии следа прошлого выстрела
+let trailLayer = null; // слой для следа — создаётся один раз под размер холста
 
 // След за снарядом: цвет по виду снаряда.
 const TRAIL_COLORS = {
@@ -291,27 +293,49 @@ export function drawSmokeCloud(ctx, smoke, time) {
 }
 
 /**
- * След прошлого выстрела: редкий пунктир по пути каждого снаряда и крестик там, где он упал.
+ * След прошлого выстрела: толстая полупрозрачная линия по пути каждого снаряда (тёмный кант + цвет игрока)
+ * и крестик там, где снаряд упал. Линия рисуется сначала на отдельном слое целиком, потом накладывается
+ * с прозрачностью — так на изгибах не остаётся тёмных пятен от наложения отрезков.
  * @param {Array<Array<{x:number, y:number}>>} paths
+ * @param {string} edge цвет канта: тёмный, а на тёмной карте — светлый
  */
-export function drawShotTrail(ctx, paths, color, time) {
+export function drawShotTrail(ctx, paths, color, edge = OUTLINE_COLOR) {
+  const { canvas } = ctx;
+  if (!trailLayer || trailLayer.canvas.width !== canvas.width || trailLayer.canvas.height !== canvas.height) {
+    trailLayer = createLayer(canvas.width, canvas.height);
+  }
+  const layer = trailLayer.ctx;
+  layer.clearRect(0, 0, canvas.width, canvas.height);
+  const lines = (thickness, fill) => {
+    for (const path of paths) {
+      for (let i = 1; i < path.length; i++) {
+        pixelLine(layer, toPx(path[i - 1].x), toPx(path[i - 1].y), toPx(path[i].x), toPx(path[i].y), fill, thickness);
+      }
+    }
+  };
+  lines(4, edge);
+  lines(2, color);
+
   ctx.save();
-  // Пунктир еле заметно «бежит» вперёд — видно, в какую сторону летел снаряд.
-  const offset = Math.floor(time * 3) % 2;
+  ctx.globalAlpha = TRAIL_ALPHA;
+  ctx.drawImage(trailLayer.canvas, 0, 0);
+  ctx.restore();
+
+  // Крестик на месте падения — непрозрачный, чтобы точку было хорошо видно.
   for (const path of paths) {
-    ctx.globalAlpha = 0.8;
-    for (let i = offset; i < path.length - 1; i += 2) pixelRect(ctx, toPx(path[i].x), toPx(path[i].y), 1, 1, color);
     const end = path[path.length - 1];
     if (path.length < 2 || toPx(end.y) < 0) continue;
     const x = toPx(end.x);
     const y = toPx(end.y);
-    ctx.globalAlpha = 0.85;
+    for (let d = -3; d <= 3; d++) {
+      pixelRect(ctx, x + d - 1, y + d - 1, 3, 3, OUTLINE_COLOR);
+      pixelRect(ctx, x + d - 1, y - d - 1, 3, 3, OUTLINE_COLOR);
+    }
     for (let d = -2; d <= 2; d++) {
       pixelRect(ctx, x + d, y + d, 1, 1, color);
       pixelRect(ctx, x + d, y - d, 1, 1, color);
     }
   }
-  ctx.restore();
 }
 
 /** Всплывающий урон пиксельным шрифтом; в конце тает. */
