@@ -10,7 +10,6 @@ import { drawPixelText } from './pixelFont.js';
 const CREAM = '#f8f8f1';
 // Цвета взрыва: от края к центру.
 const BLAST_COLORS = ['#e8625a', '#ef9a5c', '#f6d58e', '#fffaf0'];
-const ICE_BLAST_COLORS = ['#7fb3c9', '#a9d3e6', '#d6ecf5', '#ffffff'];
 const SMOKE_COLOR = '#c5d3cc';
 const TELEPORT_COLORS = ['#7fd3e0', '#b48ce0', CREAM];
 
@@ -21,11 +20,9 @@ const TRAIL_COLORS = {
   homing: '#b48ce0',
   nuke: '#c5d3cc',
   bomb: '#c5d3cc',
-  rocket: '#ef9a5c',
   icicle: '#ffffff',
   egg: '#f3ecdc',
   spark: '#f6d58e',
-  ice: '#d6ecf5',
   smoke: '#a9b5ae',
 };
 
@@ -50,11 +47,6 @@ const LOOKS = {
   bomblet: (ctx, x, y) => {
     pixelRect(ctx, x - 1, y - 1, 3, 3, OUTLINE_COLOR);
     pixelRect(ctx, x - 1, y - 1, 1, 1, '#8d9993');
-  },
-  ice: (ctx, x, y) => {
-    drawBall(ctx, x, y, 2, '#4c6170', '#ffffff');
-    pixelRect(ctx, x - 1, y, 3, 1, '#a9d3e6');
-    pixelRect(ctx, x, y - 1, 1, 3, '#d6ecf5');
   },
   smoke: (ctx, x, y, projectile) => {
     drawBall(ctx, x, y, 2, OUTLINE_COLOR, '#c5d3cc');
@@ -91,15 +83,6 @@ const LOOKS = {
     pixelRect(ctx, x - 1, y - 3, 3, 6, OUTLINE_COLOR);
     pixelRect(ctx, x - 2, y - 2, 5, 4, OUTLINE_COLOR);
     pixelRect(ctx, x - 1, y - 2, 1, 2, '#8d9993');
-  },
-  rocket: (ctx, x, y, projectile) => {
-    // Корпус вытянут по направлению полёта, сзади — пламя.
-    const speed = Math.hypot(projectile.vx, projectile.vy) || 1;
-    const dx = projectile.vx / speed;
-    const dy = projectile.vy / speed;
-    pixelLine(ctx, x - dx * 5, y - dy * 5, x, y, OUTLINE_COLOR, 3);
-    pixelLine(ctx, x - dx * 4, y - dy * 4, x - dx, y - dy, '#c5d3cc', 1);
-    pixelRect(ctx, x - dx * 7, y - dy * 7, 2, 2, (projectile.age * 20) % 2 < 1 ? '#f6d58e' : '#ef9a5c');
   },
   spark: (ctx, x, y, projectile) => {
     const color = SPARK_COLORS[(projectile.data.hue ?? 1) % SPARK_COLORS.length];
@@ -186,12 +169,10 @@ export function drawExplosion(ctx, explosion) {
   const radius = toPx(explosion.radius);
 
   if (explosion.style === 'blast') drawBlast(ctx, x, y, radius, t);
-  else if (explosion.style === 'iceBlast') drawBlast(ctx, x, y, radius, t, ICE_BLAST_COLORS);
   else if (explosion.style === 'dust') drawDust(ctx, x, y, radius, t);
   else if (explosion.style === 'teleport') drawTeleport(ctx, x, y, radius, t);
   else if (explosion.style === 'wave') drawWave(ctx, x, y, radius, t);
   else if (explosion.style === 'shield') drawShieldBreak(ctx, x, y, radius, t);
-  else if (explosion.style === 'frost') drawFrost(ctx, x, y, radius, t);
 
   ctx.save();
   for (const p of explosion.particles) {
@@ -212,14 +193,14 @@ function drawShieldBreak(ctx, x, y, radius, t) {
   ctx.restore();
 }
 
-function drawBlast(ctx, x, y, radius, t, colors = BLAST_COLORS) {
+function drawBlast(ctx, x, y, radius, t) {
   if (t < 0.5) {
-    // Огненный (или ледяной) шар: концентрические круги, центр сжимается.
+    // Огненный шар: концентрические круги, центр сжимается.
     const r = radius * (0.5 + 0.65 * easeOutCubic(Math.min(1, t * 2.2)));
-    pixelCircle(ctx, x, y, r, colors[0]);
-    pixelCircle(ctx, x, y, r * 0.75, colors[1]);
-    pixelCircle(ctx, x, y, r * 0.5, colors[2]);
-    pixelCircle(ctx, x, y, r * 0.3 * (1 - t * 2), colors[3]);
+    pixelCircle(ctx, x, y, r, BLAST_COLORS[0]);
+    pixelCircle(ctx, x, y, r * 0.75, BLAST_COLORS[1]);
+    pixelCircle(ctx, x, y, r * 0.5, BLAST_COLORS[2]);
+    pixelCircle(ctx, x, y, r * 0.3 * (1 - t * 2), BLAST_COLORS[3]);
     pixelRing(ctx, x, y, r + 1, OUTLINE_COLOR);
   } else if (t < 1) {
     // Облачко дыма, которое тает.
@@ -228,28 +209,6 @@ function drawBlast(ctx, x, y, radius, t, colors = BLAST_COLORS) {
     pixelCircle(ctx, x, y - Math.round((t - 0.5) * 10), radius * (1.1 - (t - 0.5)), SMOKE_COLOR);
     ctx.restore();
   }
-}
-
-/** Ледяная звезда: шесть лучей инея расходятся из точки удара и тают. */
-function drawFrost(ctx, x, y, radius, t) {
-  ctx.save();
-  ctx.globalAlpha = 1 - t * t;
-  const reach = radius * (0.35 + 0.65 * easeOutCubic(t));
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    const ex = x + Math.cos(a) * reach;
-    const ey = y + Math.sin(a) * reach;
-    pixelLine(ctx, x, y, ex, ey, '#a9d3e6', 1);
-    // Веточки у конца луча.
-    for (const side of [-0.6, 0.6]) {
-      const bx = x + Math.cos(a) * reach * 0.65;
-      const by = y + Math.sin(a) * reach * 0.65;
-      pixelLine(ctx, bx, by, bx + Math.cos(a + side) * reach * 0.25, by + Math.sin(a + side) * reach * 0.25, '#d6ecf5', 1);
-    }
-    pixelRect(ctx, ex, ey, 1, 1, '#ffffff');
-  }
-  pixelCircle(ctx, x, y, 2 + (1 - t) * 3, '#ffffff');
-  ctx.restore();
 }
 
 /** Облако пыли (Насыпь): мягкое, без огня. */

@@ -41,11 +41,9 @@ export class Hud {
       document.documentElement.style.setProperty('--player-color', tank.color);
     });
 
-    // Движение: ■ — осталось, □ — потрачено. Замороженный танк ехать не может — значки ледяные.
-    cache.sync('moves', `${tank.id}:${tank.movesLeft}:${tank.frozen}`, () => {
+    // Движение: ■ — осталось, □ — потрачено.
+    cache.sync('moves', `${tank.id}:${tank.movesLeft}`, () => {
       el.moves.textContent = '■'.repeat(tank.movesLeft) + '□'.repeat(RULES.movesPerPlayer - tank.movesLeft);
-      el.moves.classList.toggle('is-frozen', tank.frozen);
-      el.moves.title = tank.frozen ? t('hud.frozen') : '';
     });
 
     cache.sync('wind', game.wind.display, (wind) => {

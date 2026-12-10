@@ -115,8 +115,7 @@ export class Bot {
     this.timer = seconds;
     this.plan = null;
     this.tank.markerX = null;
-    const mayDrive = !this.drove && !this.tank.frozen; // замороженный танк не ездит
-    this.planning = planTurn(this.game, this.tank, this.level, this.rng, { mayDrive });
+    this.planning = planTurn(this.game, this.tank, this.level, this.rng, { mayDrive: !this.drove });
     this.ready = null;
   }
 
@@ -217,8 +216,9 @@ export class Bot {
   }
 
   chargePower(dt) {
-    const { game, tank, plan } = this;
-    tank.setPower(Math.min(plan.power, tank.power + game.chargeRate(tank) * dt));
+    const { tank, plan } = this;
+    const growth = ((CHARGE.maxPower - CHARGE.minPower) / CHARGE.timeToFull) * dt;
+    tank.setPower(Math.min(plan.power, tank.power + growth));
     if (tank.power >= plan.power) this.fire();
   }
 

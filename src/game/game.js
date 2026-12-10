@@ -47,7 +47,6 @@ const SHIELD_COLOR = '#7fd3e0';
 const WATER_TOP = WORLD.height - 9 * RENDER.pixelScale; // верх полоски воды (см. render/water.js)
 const DUST_EVERY = 6; // пыль из-под гусениц — раз в столько пикселей пути
 const HIT_FLASH = 0.35; // сколько секунд мигает подбитый танк, сек
-const FROZEN_CHARGE = 0.5; // замороженный танк набирает силу во столько раз медленнее
 const TRAIL_PATHS = 6; // след прошлого выстрела: сколько снарядов запоминать (у веера и пулемёта их много)
 const TRAIL_POINTS = 400; // и сколько точек у каждого
 const TRAIL_SPACING = 9; // точки следа — не чаще чем через столько px
@@ -215,7 +214,7 @@ export class Game {
   /** Начать поездку влево (-1) или вправо (1). Если ехать некуда — движение не тратится. */
   startDrive(dir) {
     const tank = this.currentTank;
-    if (!this.isAiming || this.charging || tank.movesLeft <= 0 || tank.frozen) return false;
+    if (!this.isAiming || this.charging || tank.movesLeft <= 0) return false;
     if (!tank.stepHorizontally(dir, this.terrain, true)) return false;
 
     tank.movesLeft -= 1;
@@ -264,14 +263,7 @@ export class Game {
     }
   }
 
-  // ─── Заморозка и дым ───
-
-  /** Заморозить танк до конца его следующего хода: не ездит, сила набирается медленнее. */
-  freezeTank(tank) {
-    if (tank.destroyed) return;
-    tank.frozen = true;
-    tank.frozenTurn = this.turn;
-  }
+  // ─── Дымовая завеса ───
 
   /** Облако Дымовой завесы: висит до конца следующего хода. */
   addSmoke(x, y, radius) {
@@ -282,12 +274,6 @@ export class Game {
   isBlinded(tank) {
     const { x, y } = tank.center;
     return this.smokes.some((smoke) => smoke.covers(x, y));
-  }
-
-  /** Скорость набора силы для танка (замороженный набирает медленнее). */
-  chargeRate(tank) {
-    const rate = (CHARGE.maxPower - CHARGE.minPower) / CHARGE.timeToFull;
-    return tank.frozen ? rate * FROZEN_CHARGE : rate;
   }
 
   /** Выполнить action через delay секунд (пока длится ход). */
@@ -311,15 +297,12 @@ export class Game {
     });
   }
 
-  /**
-   * Взрыв: воронка в земле (чуть шире радиуса урона), анимация и урон по танкам.
-   * style — как выглядит: 'blast' — огненный (оставляет подпалину), 'iceBlast' — ледяной.
-   */
-  explode(x, y, { radius, damage, attacker, directTank = null, style = 'blast' }) {
+  /** Взрыв: воронка в земле (чуть шире радиуса урона), анимация и урон по танкам. */
+  explode(x, y, { radius, damage, attacker, directTank = null }) {
     if (radius <= 0) return;
     const craterRadius = radius * EXPLOSION.carveScale;
-    this.terrain.carveCircle(x, y, craterRadius, { scorch: style === 'blast' });
-    this.spawnEffect(x, y, craterRadius, style);
+    this.terrain.carveCircle(x, y, craterRadius, { scorch: true });
+    this.spawnEffect(x, y, craterRadius, 'blast');
 
     for (const tank of this.tanks) {
       const amount = explosionDamage({ tank, x, y, radius, damage, direct: tank === directTank });
@@ -332,7 +315,7 @@ export class Game {
   spawnEffect(x, y, radius, style) {
     const { dirt, dirtDark, grass } = this.map.palette;
     this.explosions.push(new Explosion({ x, y, radius, style, dirtColors: [dirt, dirtDark, grass] }));
-    if (style === 'blast' || style === 'iceBlast') this.shake = Math.min(14, this.shake + radius * 0.2);
+    if (style === 'blast') this.shake = Math.min(14, this.shake + radius * 0.2);
   }
 
   /**
@@ -492,7 +475,8 @@ export class Game {
       return;
     }
 
-    tank.setPower(Math.min(CHARGE.maxPower, tank.power + this.chargeRate(tank) * dt));
+    const growth = ((CHARGE.maxPower - CHARGE.minPower) / CHARGE.timeToFull) * dt;
+    tank.setPower(Math.min(CHARGE.maxPower, tank.power + growth));
 
     const held = input.isDown('Space') || pointer.down;
     if (!held) this.fire();
@@ -647,9 +631,7 @@ export class Game {
   }
 
   finishTurn() {
-    // Заморозка держится весь следующий ход танка; дым — до конца следующего хода.
-    const shooter = this.currentTank;
-    if (shooter.frozen && shooter.frozenTurn < this.turn) shooter.frozen = false;
+    // Дым держится до конца следующего хода.
     for (const smoke of this.smokes) if (smoke.turn < this.turn) smoke.fadeOut();
 
     if (this.shot) {

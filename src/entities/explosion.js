@@ -1,9 +1,9 @@
 // Взрыв и похожие эффекты: анимация и разлетающиеся частицы.
 // На игру не влияет — только картинка. Воронку в земле вырезает игра в момент взрыва.
 //
-// style: 'blast' — огненный взрыв; 'iceBlast' — ледяной взрыв (Ледяной снаряд); 'dust' — облако земли (Насыпь); 'teleport' — вспышка телепорта;
+// style: 'blast' — огненный взрыв; 'dust' — облако земли (Насыпь); 'teleport' — вспышка телепорта;
 //        'wave' — кольцо ударной волны; 'ice' — осколки льда; 'feathers' — перья (курица);
-//        'shield' — лопнувший щит; 'repair' — искры ремонта; 'frost' — ледяная звезда (Ледяной снаряд).
+//        'shield' — лопнувший щит; 'repair' — искры ремонта.
 
 const PARTICLE_GRAVITY = 500;
 const FIRE_COLORS = ['#f6d58e', '#ef9a5c', '#e8625a'];
@@ -29,8 +29,6 @@ export class Explosion {
       teleport: [TELEPORT_COLORS, TELEPORT_COLORS],
       wave: [WAVE_COLORS, dirtColors],
       ice: [ICE_COLORS, ICE_COLORS],
-      frost: [ICE_COLORS, ICE_COLORS],
-      iceBlast: [ICE_COLORS, dirtColors],
       feathers: [FEATHER_COLORS, FEATHER_COLORS],
       shield: [SHIELD_COLORS, SHIELD_COLORS],
       repair: [REPAIR_COLORS, REPAIR_COLORS],

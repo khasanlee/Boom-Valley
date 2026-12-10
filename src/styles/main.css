@@ -203,10 +203,6 @@ body.is-aiming #game-canvas {
   color: var(--player-color);
 }
 
-.moves.is-frozen {
-  color: #a9d3e6;
-}
-
 .wind-arrow {
   color: var(--leaf);
 }
