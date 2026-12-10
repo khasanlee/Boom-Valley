@@ -92,7 +92,8 @@ function windRule(wind, toEnemy) {
 
 /**
  * Итог уровня (считается один раз, когда партия закончилась, и сразу запоминается).
- * @returns {{won: boolean, stars: number}}
+ * @returns {{won: boolean, reason: 'destroyed'|'survived'|null, stars: number}}
+ *   reason — почему не пройден: тебя подбили / соперник уцелел
  */
 export function arcadeOutcome(game) {
   const arcade = game.arcade;
@@ -101,9 +102,10 @@ export function arcadeOutcome(game) {
 
   const { level } = arcade;
   const [you, enemy] = game.tanks;
-  // Мишень надо разбить; бота — победить (уничтожить или остаться с большим здоровьем, когда оружие кончится).
-  const won = level.enemy.kind === 'dummy' ? enemy.destroyed && !you.destroyed : game.result.winner === you;
-  arcade.outcome = { won, stars: won ? countStars(level.stars, you) : 0 };
+  // И мишень, и бота надо уничтожить — и уцелеть самому. Кончилось оружие, а соперник цел — не пройден.
+  const won = enemy.destroyed && !you.destroyed;
+  const reason = won ? null : you.destroyed ? 'destroyed' : 'survived';
+  arcade.outcome = { won, reason, stars: won ? countStars(level.stars, you) : 0 };
   recordStars(level.id, arcade.outcome.stars);
   return arcade.outcome;
 }

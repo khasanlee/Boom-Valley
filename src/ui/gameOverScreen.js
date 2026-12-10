@@ -84,11 +84,11 @@ export class GameOverScreen {
 
   /** Итог уровня аркады. */
   renderArcade(game) {
-    const { won, stars } = arcadeOutcome(game);
+    const { won, reason, stars } = arcadeOutcome(game);
     const { level } = game.arcade;
     const next = won ? nextLevel(level) : null;
     const [you] = game.tanks;
-    const line = won ? t('arcade.result.won', { shots: you.stats.shots, hp: Math.max(0, you.hp) }) : t('arcade.result.lost');
+    const line = won ? t('arcade.result.won', { shots: you.stats.shots, hp: Math.max(0, you.hp) }) : t(`arcade.result.${reason}`);
     this.overlay.innerHTML = `
       <div class="wood result-card arcade-result ${won ? 'is-won' : ''}">
         <h2 class="result-title">${t(won ? 'arcade.cleared' : 'arcade.failed')}</h2>

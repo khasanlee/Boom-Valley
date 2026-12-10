@@ -9,10 +9,14 @@
 //   player                   — твоё оружие (id из weapons/) и, если нужно, hp и fuel;
 //   enemy                    — { kind: 'dummy', hp } — учебная мишень: стоит и не стреляет;
 //                              { kind: 'bot', level, tune?, hp?, fuel?, arsenal, nameKey?, colors? } — бот
-//                              (tune — поправки к «ручкам» уровня бота, см. game/ai/levels.js);
+//                              (tune — поправки к «ручкам» уровня бота, см. game/ai/levels.js).
+//                              Соперника — любого — надо уничтожить: кончилось оружие, а он цел — уровень не пройден;
 //   mines                    — твои мины вокруг соперника: сдвиги от него по горизонтали, px;
 //   stars                    — за что звёзды: { by: 'shots', three, two } — потрачено выстрелов не больше;
 //                              { by: 'hp', three, two } — осталось здоровья не меньше. Одна звезда — просто пройти.
+
+// «Ветеран» — между средним и сложным ботом: хитрый, как сложный, а мажет чуть чаще.
+const VETERAN = { aimNoise: 2.4, powerNoise: 4.8, zeroIn: [1.5, 1.2, 1] };
 
 export const CHAPTER_HILLS = {
   id: 'hills',
@@ -62,7 +66,7 @@ export const CHAPTER_HILLS = {
       player: { arsenal: ['shell', 'shell', 'heavyShell', 'fan3', 'fan5', 'bouncer', 'cluster', 'shield'] },
       enemy: {
         kind: 'bot',
-        level: 'easy',
+        level: 'medium',
         hp: 70,
         arsenal: ['shell', 'shell', 'shell', 'heavyShell', 'fan3', 'bouncer', 'roller', 'cluster'],
       },
@@ -93,7 +97,9 @@ export const CHAPTER_HILLS = {
       },
       enemy: {
         kind: 'bot',
-        level: 'medium',
+        level: 'hard',
+        tune: VETERAN,
+        nameKey: 'arcade.veteran',
         hp: 80,
         fuel: 0,
         arsenal: ['shell', 'shell', 'heavyShell', 'fan3', 'fan5', 'cluster', 'wall', 'shield', 'bouncer', 'roller'],
@@ -112,7 +118,9 @@ export const CHAPTER_HILLS = {
       },
       enemy: {
         kind: 'bot',
-        level: 'medium',
+        level: 'hard',
+        tune: VETERAN,
+        nameKey: 'arcade.veteran',
         hp: 80,
         arsenal: ['shell', 'shell', 'heavyShell', 'fan3', 'fan5', 'machineGun', 'bouncer', 'cluster', 'roller', 'smoke'],
       },
@@ -134,7 +142,6 @@ export const CHAPTER_HILLS = {
       enemy: {
         kind: 'bot',
         level: 'hard',
-        tune: { aimNoise: 3.4, powerNoise: 6.5 }, // хитрый, как сложный бот, но мажет как средний
         hp: 120,
         nameKey: 'arcade.boss',
         colors: { color: '#6f8f4e', dark: '#4f6b36', light: '#9ab979' },

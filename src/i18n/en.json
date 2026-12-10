@@ -197,7 +197,6 @@
   "arcade.cleared": "Level cleared!",
   "arcade.failed": "Not this time",
   "arcade.result.won": "Shots: {shots}. Health: {hp} HP.",
-  "arcade.result.lost": "Same setup every time — give it another go.",
   "arcade.toLevels": "Levels",
   "arcade.next": "Next",
   "arcade.hills.1": "Ranging shot",
@@ -207,13 +206,16 @@
   "arcade.hills.3": "Over the hill",
   "arcade.hills.3.goal": "The target hides behind a tall hill. Lob a shell over the top — or pick a trickier weapon.",
   "arcade.hills.4": "First duel",
-  "arcade.hills.4.goal": "Now the opponent shoots back. Beat the easy bot.",
+  "arcade.hills.4.goal": "Now the opponent shoots back. Destroy the medium bot.",
   "arcade.hills.5": "Minefield",
   "arcade.hills.5.goal": "Your mines lie around the target. A blast nearby sets them off in a chain — land close and the mines do the rest.",
   "arcade.hills.6": "Dug in",
-  "arcade.hills.6.goal": "Nobody has fuel — stand and shoot. The opponent is a medium bot with a Wall and a Shield.",
+  "arcade.hills.6.goal": "Nobody has fuel — stand and shoot. The opponent is the Veteran (between medium and hard) with a Wall and a Shield.",
   "arcade.hills.7": "Hurricane",
-  "arcade.hills.7.goal": "Every turn a strong wind blows left or right. The opponent is a medium bot.",
+  "arcade.hills.7.goal": "Every turn a strong wind blows left or right. The opponent is the Veteran (between medium and hard).",
   "arcade.hills.8": "Hill Commander",
-  "arcade.hills.8.goal": "Chapter boss: 120 HP, shields, repair and a Meteor Shower. Picks weapons wisely but misses like the medium bot."
+  "arcade.hills.8.goal": "Chapter boss: 120 HP, shields, repair and a Meteor Shower. Plays like the hard bot.",
+  "arcade.veteran": "Veteran",
+  "arcade.result.destroyed": "You were knocked out. Same setup every time — give it another go.",
+  "arcade.result.survived": "You ran out of weapons and the opponent is still standing. You have to destroy it."
 }
