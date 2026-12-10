@@ -32,6 +32,8 @@ export class TurnBanner {
     if (!game.isAiming || (this.shownGame === game && this.shownTurn === game.turn)) return;
     this.shownGame = game;
     this.shownTurn = game.turn;
+    // Учебный уровень аркады: мишень не ходит, все ходы твои — табличка не нужна.
+    if (game.arcade && !game.tanks.some((tank) => tank.isBot)) return;
     this.show(game);
   }
 

@@ -1,4 +1,4 @@
-// Полноэкранные экраны поверх игры: главное меню, «Как играть», «Настройки».
+// Полноэкранные экраны поверх игры: главное меню, «Аркада», «Как играть», «Настройки».
 // Одновременно открыт только один. Пока открыт любой — поле скрыто, а партия стоит на паузе,
 // а за экраном видна ночная долина (scene).
 
@@ -17,9 +17,10 @@ export class Screens {
     return this.current !== null;
   }
 
-  show(name) {
+  /** Открыть экран; args передаются в его show (например, какой уровень аркады выбрать). */
+  show(name, ...args) {
     for (const [key, screen] of Object.entries(this.screens)) {
-      if (key === name) screen.show();
+      if (key === name) screen.show(...args);
       else screen.hide();
     }
     this.current = name;

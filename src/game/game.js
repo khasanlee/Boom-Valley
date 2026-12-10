@@ -86,7 +86,9 @@ export class Game {
     this.obstacles = this.hazards.filter((hazard) => hazard.hitTest);
 
     this.wind = new Wind(rng);
-    this.wind.randomize();
+    this.windRule = null; // своё правило ветра (уровни аркады): (rng) => ускорение; null — обычный случайный
+    this.rollWind();
+    this.arcade = null; // уровень аркады: { level, outcome } (см. arcade/arcade.js); null — обычная партия
 
     this.projectiles = [];
     this.incoming = []; // снаряды, появившиеся во время обновления (добавятся в конце шага)
@@ -140,6 +142,12 @@ export class Game {
 
   get isShowingDeal() {
     return this.state === GAME_STATE.DEAL;
+  }
+
+  /** Ветер на новый ход. */
+  rollWind() {
+    if (this.windRule) this.wind.accel = this.windRule(this.rng);
+    else this.wind.randomize();
   }
 
   opponentOf(tank) {
@@ -732,7 +740,7 @@ export class Game {
       }
     }
     this.turn += 1;
-    this.wind.randomize();
+    this.rollWind();
     this.clearPressed();
     this.charging = false;
     this.state = GAME_STATE.AIMING;

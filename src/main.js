@@ -5,6 +5,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import './styles/fonts.css';
 import './styles/main.css';
 
+import { createArcadeGame } from './arcade/arcade.js';
 import { PHYSICS, WORLD } from './config.js';
 import { startGameLoop } from './core/gameLoop.js';
 import { Input } from './core/input.js';
@@ -15,6 +16,7 @@ import { Game } from './game/game.js';
 import { applyTranslations } from './i18n/i18n.js';
 import { resolveMap } from './maps/index.js';
 import { Renderer } from './render/renderer.js';
+import { ArcadeScreen } from './ui/arcadeScreen.js';
 import { ArsenalPanel } from './ui/arsenalPanel.js';
 import { DealScreen } from './ui/dealScreen.js';
 import { DraftScreen } from './ui/draftScreen.js';
@@ -43,15 +45,32 @@ const settings = loadSettings();
 
 let game = null;
 let bot = null; // компьютерный соперник (если выбран в меню) — играет за второй танк
+let arcadeLevel = null; // уровень аркады, если сейчас идёт он
 newGame();
 
 /** Новая партия с текущими настройками. */
 function newGame() {
+  arcadeLevel = null;
   const { mode, weaponMode, mapId, opponent, botLevel } = settings;
   const rng = createRandom();
   game = new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng, showDeal: true });
   bot = opponent === OPPONENT.BOT ? new Bot({ game, tank: game.tanks[1], level: botLevel }) : null;
   applyGameSettings();
+}
+
+/** Уровень аркады: расклад и соперник берутся из уровня, а не из настроек меню. */
+function playArcade(level) {
+  arcadeLevel = level;
+  ({ game, bot } = createArcadeGame(level, { input, pointer }));
+  applyGameSettings();
+  hasStarted = true;
+  screens.close();
+}
+
+/** «Ещё раз» / «Новая карта»: уровень аркады — заново, обычная партия — на новом поле. */
+function restart() {
+  if (arcadeLevel) playArcade(arcadeLevel);
+  else newGame();
 }
 
 /** Настройки, которые действуют прямо во время партии. */
@@ -79,8 +98,13 @@ const screens = new Screens({
       screens.close();
     },
     onContinue: () => screens.close(),
+    onArcade: () => screens.show('arcade'),
     onHelp: () => screens.show('help'),
     onSettings: () => screens.show('settings'),
+  }),
+  arcade: new ArcadeScreen(document.getElementById('arcade'), {
+    onPlay: playArcade,
+    onBack: () => screens.show('menu'),
   }),
   help: new HelpScreen(document.getElementById('help'), { onBack: () => screens.show('menu') }),
   settings: new SettingsScreen(document.getElementById('settings'), {
@@ -104,14 +128,20 @@ window.addEventListener('keydown', (event) => {
 
 const getGame = () => game;
 const ui = [
-  new Topbar(document, { getGame, onNewGame: newGame, onMenu: openMenu }),
+  new Topbar(document, { getGame, onNewGame: restart, onMenu: openMenu }),
   new Hud(document, { getGame }),
   new ArsenalPanel(document, { getGame }),
   new DraftScreen(document.getElementById('draft'), { getGame }),
   new DealScreen(document.getElementById('deal'), { getGame }),
   new Scoreboard(document.getElementById('scoreboard'), { getGame }),
   new TurnBanner(document.getElementById('turn-banner'), { getGame }),
-  new GameOverScreen(document.getElementById('game-over'), { getGame, onPlayAgain: newGame, onMenu: openMenu }),
+  new GameOverScreen(document.getElementById('game-over'), {
+    getGame,
+    onPlayAgain: restart,
+    onMenu: openMenu,
+    onLevels: (level) => screens.show('arcade', level),
+    onLevel: playArcade,
+  }),
 ];
 
 applyTranslations();

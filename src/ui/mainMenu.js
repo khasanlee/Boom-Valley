@@ -1,5 +1,5 @@
 // Главное меню: соперник, режим победы, как получить оружие, карта.
-// Кнопки: «Продолжить», «Начать игру», «Как играть», «Настройки».
+// Кнопки: «Продолжить», «Начать игру», «Аркада», «Как играть», «Настройки».
 // Каждая настройка — строка с вариантами-табличками; под строкой — пояснение к выбранному варианту.
 
 import { onLanguageChange, t } from '../i18n/i18n.js';
@@ -59,10 +59,10 @@ const ROWS = [
 export class MainMenu {
   /**
    * @param {HTMLElement} root элемент меню
-   * @param {{settings: object, onStart: () => void, onContinue: () => void, onHelp: () => void,
+   * @param {{settings: object, onStart: () => void, onContinue: () => void, onArcade: () => void, onHelp: () => void,
    *          onSettings: () => void, canContinue: () => boolean, onChange: () => void}} handlers
    */
-  constructor(root, { settings, onStart, onContinue, onHelp, onSettings, canContinue, onChange }) {
+  constructor(root, { settings, onStart, onContinue, onArcade, onHelp, onSettings, canContinue, onChange }) {
     this.root = root;
     this.settings = settings;
     this.canContinue = canContinue;
@@ -81,6 +81,8 @@ export class MainMenu {
         onStart();
       } else if (button.dataset.menu === 'continue') {
         onContinue();
+      } else if (button.dataset.menu === 'arcade') {
+        onArcade();
       } else if (button.dataset.menu === 'help') {
         onHelp();
       } else if (button.dataset.menu === 'settings') {
@@ -138,6 +140,7 @@ export class MainMenu {
         <div class="menu-actions">
           ${this.canContinue() ? `<button class="wood-btn" data-menu="continue">${t('menu.continue')}</button>` : ''}
           <button class="wood-btn" data-menu="start">${t('menu.start')}</button>
+          <button class="wood-btn" data-menu="arcade">${t('menu.arcade')}</button>
           <button class="wood-btn" data-menu="help">${t('menu.help')}</button>
           <button class="wood-btn" data-menu="settings">${t('menu.settings')}</button>
         </div>

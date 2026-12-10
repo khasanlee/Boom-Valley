@@ -5,7 +5,7 @@
 // отдаёт управление (yield), и бот досчитывает план за несколько кадров, пока «думает».
 // План — то, что генератор возвращает в конце (return).
 
-import { MOVE, RULES, TANK } from '../../config.js';
+import { MOVE, TANK } from '../../config.js';
 import { CATEGORY } from '../../weapons/defineWeapon.js';
 import { WIN_MODE } from '../rules.js';
 import { planDrop, planShot } from './aimPlanner.js';
@@ -51,7 +51,7 @@ function* planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
     if (finisher) return yield* aimWith(game, tank, finisher, target, level);
   }
   // Мало здоровья — чиниться.
-  if (skill('heal') && tank.hp < REPAIR_BELOW && tank.hp <= RULES.startHp - 20) return { weapon: skill('heal') };
+  if (skill('heal') && tank.hp < REPAIR_BELOW && tank.hp <= tank.maxHp - 20) return { weapon: skill('heal') };
   // У соперника осталось мощное оружие или здоровья мало — поставить щит.
   const threat = enemy.arsenal.some((w) => w.category === CATEGORY.POWER) || (game.mode === WIN_MODE.HP && tank.hp <= 40);
   if (skill('defend') && !tank.shield && threat && rng.next() < SHIELD_CHANCE) return { weapon: skill('defend') };

@@ -11,8 +11,6 @@
 // use     — для умений: 'escape' (сменить место), 'defend' (щит), 'heal' (ремонт), 'blind' (дым на соперника);
 // draft   — ценность карточки в драфте, если она не равна value (умения ценнее, чем их «урон»).
 
-import { RULES } from '../../config.js';
-
 const ROLES = {
   shell: { value: 30, aim: 'enemy' },
   heavyShell: { value: 40, aim: 'enemy' },
@@ -56,7 +54,7 @@ export function draftValueOf(weapon) {
 /** Умение сейчас бесполезно: Ремонт при полном здоровье, второй Щит поверх первого. */
 export function isUselessNow(weapon, tank) {
   const { use } = roleOf(weapon);
-  if (use === 'heal') return tank.hp >= RULES.startHp;
+  if (use === 'heal') return tank.hp >= tank.maxHp;
   if (use === 'defend') return tank.shield;
   return false;
 }

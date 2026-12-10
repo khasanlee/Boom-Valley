@@ -1,7 +1,6 @@
 // Табло поверх поля: карточка каждого игрока в своём углу.
 // Крупное число: очки («На очки») или здоровье («Выживание», ещё и полоска). Плюс сколько выстрелов осталось.
 
-import { RULES } from '../config.js';
 import { onLanguageChange, t } from '../i18n/i18n.js';
 import { WIN_MODE } from '../game/rules.js';
 import { SyncCache } from './syncCache.js';
@@ -76,7 +75,7 @@ export class Scoreboard {
         bump(card.number);
       });
       this.cache.sync(key('hp'), hp, () => {
-        const share = hp / RULES.startHp;
+        const share = hp / tank.maxHp;
         card.hpFill.style.width = `${share * 100}%`;
         card.hpFill.style.backgroundColor = share > 0.5 ? '#82b089' : share > 0.25 ? '#f2c46d' : '#e8625a';
       });

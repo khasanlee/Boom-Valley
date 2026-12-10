@@ -1,4 +1,5 @@
 // Верхняя строка: название карты, «Меню», язык, «Новая карта» (та же партия заново на новом поле).
+// В аркаде вместо карты — номер и название уровня, а «Новая карта» становится «Заново».
 // Режимы партии выбираются в главном меню (ui/mainMenu.js).
 
 import { getLanguage, onLanguageChange, setLanguage, t } from '../i18n/i18n.js';
@@ -38,8 +39,12 @@ export class Topbar {
     const game = this.getGame();
     const { el } = this;
 
-    this.cache.sync('map', game.map.id, () => {
-      el.mapName.textContent = t(game.map.nameKey);
+    const arcade = game.arcade;
+    this.cache.sync('map', arcade ? arcade.level.id : game.map.id, () => {
+      el.mapName.textContent = arcade
+        ? t('arcade.topbar', { n: arcade.number, name: t(arcade.level.nameKey) })
+        : t(game.map.nameKey);
+      el.newMap.textContent = t(arcade ? 'arcade.restart' : 'hud.newMap');
     });
     this.cache.sync('language', getLanguage(), (language) => {
       el.language.textContent = language === 'ru' ? 'EN' : 'RU';

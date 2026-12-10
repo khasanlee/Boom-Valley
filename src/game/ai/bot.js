@@ -29,13 +29,14 @@ const PHASE = {
 
 export class Bot {
   /**
-   * @param {{game: object, tank: object, level: string, fast?: boolean, rng?: object}} options
-   *   level — 'easy' | 'medium' | 'hard' (см. levels.js); fast — быстрый темп (настройка игрока)
+   * @param {{game: object, tank: object, level: string|object, fast?: boolean, rng?: object}} options
+   *   level — 'easy' | 'medium' | 'hard' (см. levels.js) или готовый набор «ручек» (боты аркады);
+   *   fast — быстрый темп (настройка игрока)
    */
   constructor({ game, tank, level, fast = false, rng = createRandom() }) {
     this.game = game;
     this.tank = tank;
-    this.level = getBotLevel(level);
+    this.level = typeof level === 'string' ? getBotLevel(level) : level;
     this.rng = rng;
     this.fast = fast;
     tank.isBot = true;
