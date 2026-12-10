@@ -27,7 +27,7 @@ const CONTENTS = [
 ];
 const POWER_CHANCE = 0.15; // оружие из ящика — мощное с таким шансом
 
-const CHUTE_SPEED = 45; // скорость спуска на парашюте, px/s
+const CHUTE_SPEED = 85; // скорость спуска на парашюте, px/s
 const WIND_DRIFT = 0.4; // насколько ветер сносит парашют
 const FALL_GRAVITY = 600;
 const WATER_LINE = WORLD.height - 20; // ниже — утонул

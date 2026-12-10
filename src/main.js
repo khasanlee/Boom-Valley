@@ -55,7 +55,8 @@ function newGame() {
   const { mode, weaponMode, mapId, opponent, botLevel } = settings;
   const rng = createRandom();
   const crates = settings.crates === CRATES.ON;
-  game = new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng, showDeal: true, crates });
+  const swapSides = rng.next() < 0.5; // кто слева, а кто справа — каждый раз жребий
+  game = new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng, showDeal: true, crates, swapSides });
   bot = opponent === OPPONENT.BOT ? new Bot({ game, tank: game.tanks[1], level: botLevel }) : null;
   applyGameSettings();
 }

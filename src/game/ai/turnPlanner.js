@@ -7,6 +7,7 @@
 
 import { MOVE, TANK } from '../../config.js';
 import { CATEGORY } from '../../weapons/defineWeapon.js';
+import { CRATE } from '../../world/crates.js';
 import { WIN_MODE } from '../rules.js';
 import { planDrop, planShot } from './aimPlanner.js';
 import { isAttack, isUselessNow, roleOf } from './weaponRoles.js';
@@ -18,10 +19,13 @@ const EDGE_MARGIN = 50; // не подъезжать к краю карты бл
 const REPAIR_BELOW = 60; // чиниться, когда HP меньше этого
 const SHIELD_CHANCE = 0.6; // как часто ставить щит, когда есть угроза
 const BLIND_CHANCE = 0.35; // как часто пускать дым в открытого соперника
+const CRATE_REACH = 130; // к ящику подъезжает, если до него не дальше, px
+const CRATE_STOP = 6; // доезжает до ящика почти вплотную, px
+const CRATE_MISS = 10; // выстрел по ящику годится, если ложится ближе, px
 
 /**
- * @returns {{weapon:object, angle?:number, power?:number, targetX?:number, drive?:number}}
- *   drive — сначала отъехать в эту сторону (-1 / 1), потом бот спросит план заново
+ * @returns {{weapon:object, angle?:number, power?:number, targetX?:number, drive?:number, distance?:number}}
+ *   drive — сначала отъехать в эту сторону (-1 / 1) на distance px, потом бот спросит план заново
  */
 export function* planTurn(game, tank, level, rng, { mayDrive }) {
   const all = [...new Set(tank.arsenal)];
@@ -30,6 +34,17 @@ export function* planTurn(game, tank, level, rng, { mayDrive }) {
   const weapons = level.weapons === 'random' || useful.length === 0 ? all : useful;
   const enemy = game.opponentOf(tank);
   const target = { x: enemy.center.x, y: enemy.center.y, tank: enemy };
+
+  // Ящик с припасами рядом — подъехать и забрать (это бесплатно: выстрел остаётся).
+  if (mayDrive && level.crateDrive) {
+    const drive = planCrateDrive(game, tank);
+    if (drive) return drive;
+  }
+  // Иногда — сбить ящик выстрелом вместо выстрела по сопернику («Сложный» решает сам, см. planSmart).
+  if (level.weapons !== 'smart' && rng.next() < level.crateShot) {
+    const crateShot = yield* planCrateShot(game, tank, weapons, level);
+    if (crateShot) return crateShot;
+  }
 
   if (level.weapons === 'random') return yield* aimWith(game, tank, rng.pick(weapons), target, level);
   if (level.weapons === 'simple') return yield* aimWith(game, tank, weightedPick(weapons, rng), target, level);
@@ -55,6 +70,12 @@ function* planSmart(game, tank, weapons, enemy, target, level, rng, mayDrive) {
   // У соперника осталось мощное оружие или здоровья мало — поставить щит.
   const threat = enemy.arsenal.some((w) => w.category === CATEGORY.POWER) || (game.mode === WIN_MODE.HP && tank.hp <= 40);
   if (skill('defend') && !tank.shield && threat && rng.next() < SHIELD_CHANCE) return { weapon: skill('defend') };
+
+  // Ящик с припасами: по закрытому сопернику всё равно не попасть — лучше сбить ящик; по открытому — иногда.
+  if (!open || rng.next() < level.crateShot) {
+    const crateShot = yield* planCrateShot(game, tank, weapons, level);
+    if (crateShot) return crateShot;
+  }
 
   if (open) {
     // Дым на соперника — на его ход он «ослепнет».
@@ -124,20 +145,76 @@ function planJump(game, tank) {
 
 /** Куда отъехать: туда, где земля выше (оттуда лучше видно), не в зыбучий песок и не через мины. */
 function pickDriveDirection(game, tank) {
-  const sand = game.hazards.find((h) => h.type === 'quicksand');
   const distance = Math.min(MOVE.botDistance, tank.fuel);
-  const reach = TANK.width / 2 + 4;
   const options = [-1, 1]
     .map((dir) => ({ dir, x: tank.x + dir * distance }))
     .filter(({ x }) => x > EDGE_MARGIN && x < game.terrain.width - EDGE_MARGIN)
-    .filter(({ x }) => !sand?.patches.some((p) => p.active && Math.abs(p.x - x) < p.half + TANK.width / 2))
-    .filter(({ x }) => {
-      const [from, to] = [Math.min(tank.x, x) - reach, Math.max(tank.x, x) + reach];
-      return !game.mines.some((m) => m.x > from && m.x < to);
-    });
+    .filter(({ x }) => isSafeDrive(game, tank, x));
   if (options.length === 0) return 0;
   options.sort((a, b) => game.terrain.surfaceY(a.x) - game.terrain.surfaceY(b.x));
   return options[0].dir;
+}
+
+/** Можно ли доехать до x: в конце пути нет зыбучего песка, по дороге — мин. */
+function isSafeDrive(game, tank, x) {
+  const sand = game.hazards.find((h) => h.type === 'quicksand');
+  if (sand?.patches.some((p) => p.active && Math.abs(p.x - x) < p.half + TANK.width / 2)) return false;
+  const reach = TANK.width / 2 + 4;
+  const [from, to] = [Math.min(tank.x, x) - reach, Math.max(tank.x, x) + reach];
+  return !game.mines.some((m) => m.x > from && m.x < to);
+}
+
+/** Ящики, которые уже стоят на земле (в падающий на парашюте целиться сложно — подождём). */
+function landedCrates(game) {
+  return game.hazards.find((h) => h.type === 'crates')?.list.filter((crate) => !crate.chute) ?? [];
+}
+
+/** Подъехать к ближайшему ящику, если хватит топлива, склон не слишком крутой и дорога безопасна. */
+function planCrateDrive(game, tank) {
+  let best = null;
+  for (const crate of landedCrates(game)) {
+    // Едем почти до самого ящика: на склоне он может оказаться ниже танка, и сбоку его не зацепить.
+    const distance = Math.ceil(Math.abs(crate.x - tank.x) - CRATE_STOP);
+    if (distance <= 0 || distance > Math.min(CRATE_REACH, tank.fuel)) continue;
+    const dir = Math.sign(crate.x - tank.x);
+    if (!canClimbTo(game, tank, tank.x + dir * distance) || !isSafeDrive(game, tank, crate.x)) continue;
+    if (!best || distance < best.distance) best = { drive: dir, distance };
+  }
+  return best;
+}
+
+/** Хватит ли танку сил заехать до x: ни одной ступеньки круче, чем он берёт (как Tank.stepHorizontally). */
+function canClimbTo(game, tank, x) {
+  const dir = Math.sign(x - tank.x);
+  let y = tank.y;
+  for (let px = Math.round(tank.x) + dir; px !== Math.round(x) + dir; px += dir) {
+    const ground = game.terrain.surfaceY(px, y - MOVE.maxClimb);
+    if (ground <= y - MOVE.maxClimb) return false;
+    y = Math.min(ground, y + 40); // спуск: дальше проверяем от земли (с обрыва танк просто упадёт)
+  }
+  return true;
+}
+
+/** Сбить ящик дешёвым оружием со взрывом (пробует два самых дешёвых). Последний выстрел на ящик не тратит. */
+function* planCrateShot(game, tank, weapons, level) {
+  const crates = landedCrates(game);
+  if (crates.length === 0 || tank.arsenal.length < 2) return null;
+  const cheap = weapons
+    .filter((w) => isAttack(w) && w.explosionRadius > 0 && roleOf(w).aim === 'enemy')
+    .sort((a, b) => roleOf(a).value - roleOf(b).value)
+    .slice(0, 2);
+  let best = null;
+  for (const weapon of cheap) {
+    // Взрыв забирает ящик и при промахе на полрадиуса (см. Crates.onExplosion).
+    const allowed = Math.max(CRATE_MISS, weapon.explosionRadius * 0.6);
+    for (const crate of crates) {
+      const target = { x: crate.x, y: crate.y - CRATE.half, tank: null };
+      const plan = yield* planShot(game, tank, weapon, target, level);
+      if (plan.miss < allowed && (!best || plan.miss < best.miss)) best = { weapon, ...plan };
+    }
+    if (best) return best;
+  }
+  return best;
 }
 
 /** Случайное оружие, но сильное — чаще. */

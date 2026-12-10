@@ -57,8 +57,9 @@ export class Game {
   /**
    * showDeal — перед боем показать случайные наборы (экран ui/dealScreen.js); без него бой начинается сразу.
    * crates — время от времени сбрасывать ящики с припасами (world/crates.js).
+   * swapSides — поменять игроков местами: первый встанет справа (обычная партия решает это жребием).
    */
-  constructor({ map, mode = WIN_MODE.SCORE, weaponMode = WEAPON_MODE.DRAFT, input, pointer, rng, showDeal = false, crates = false }) {
+  constructor({ map, mode = WIN_MODE.SCORE, weaponMode = WEAPON_MODE.DRAFT, input, pointer, rng, showDeal = false, crates = false, swapSides = false }) {
     this.map = map;
     this.mode = mode;
     this.weaponMode = weaponMode;
@@ -68,6 +69,7 @@ export class Game {
 
     // Танки каждую партию стоят в разных местах.
     const spawn = pickSpawns(map, rng);
+    if (swapSides) spawn.reverse();
     const spawnXs = spawn.map((share) => Math.round(share * WORLD.width));
     const heights = generateHeights(WORLD.width, WORLD.height, map.terrain, spawn, rng);
     this.terrain = new Terrain(WORLD.width, WORLD.height, map.palette);
@@ -84,6 +86,11 @@ export class Game {
         }),
     );
     for (const tank of this.tanks) tank.placeOnGround(this.terrain);
+    // Стволы смотрят друг на друга, кто бы где ни стоял.
+    for (const tank of this.tanks) {
+      const enemy = this.tanks.find((other) => other !== tank);
+      tank.setAngle(enemy.x > tank.x ? 45 : 135);
+    }
 
     // Опасности карты: зыбучие пески, вулканы, сосульки, курицы.
     this.hazards = createHazards(map, this, rng, spawnXs);

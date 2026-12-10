@@ -15,6 +15,8 @@ export const BOT_LEVELS = {
     draft: 'random', // в драфте — наугад
     drives: false, // не ездит
     usesHazards: false, // не пользуется вулканами
+    crateDrive: false, // не подъезжает к ящикам с припасами
+    crateShot: 0.25, // иногда стреляет по ящику, если до него можно достать
     zeroIn: [1], // пристрелка: множитель ошибки для 1-го, 2-го, … выстрела по той же позиции (не пристреливается)
   },
   [BOT_LEVEL.MEDIUM]: {
@@ -28,6 +30,8 @@ export const BOT_LEVELS = {
     draft: 'weighted', // чаще берёт сильное
     drives: false,
     usesHazards: false,
+    crateDrive: true, // ящик рядом — подъедет и заберёт
+    crateShot: 0.45,
     zeroIn: [1.6, 1.25, 1], // первый выстрел — заметно хуже, к третьему пристрелялся
   },
   [BOT_LEVEL.HARD]: {
@@ -41,6 +45,8 @@ export const BOT_LEVELS = {
     draft: 'best', // берёт лучшее
     drives: true, // отъезжает, если цель закрыта
     usesHazards: true, // стреляет по вулканам, если это выгоднее
+    crateDrive: true,
+    crateShot: 0.5, // а если соперник закрыт — по ящику всегда, когда достаёт
     zeroIn: [1.45, 1.15, 1],
   },
 };

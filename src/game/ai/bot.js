@@ -16,9 +16,11 @@ const DRAFT_DELAY = [0.5, 0.9]; // пауза перед выбором карт
 const FAST_PACE = 2.5; // «быстрый» темп: во столько раз быстрее думает, крутит ствол и набирает силу
 const PLAN_BUDGET_MS = 6; // сколько миллисекунд за кадр бот тратит на расчёт выстрела
 const SMOKE_NOISE = 2; // в дыму бот мажет во столько раз сильнее
+const CRATE_WAIT = 7; // ящик ещё спускается на парашюте — подождать, пока сядет, но не дольше, сек
 const SAME_SPOT = 25; // если ни один танк не сдвинулся больше чем на столько px — позиция та же, пристрелка продолжается
 
 const PHASE = {
+  CRATE: 'crate', // ждёт, пока сядет ящик с припасами
   THINK: 'think', // думает
   AIM: 'aim', // крутит ствол
   CHARGE: 'charge', // набирает силу
@@ -67,12 +69,22 @@ export class Bot {
     if (game.turn !== this.turn) {
       this.turn = game.turn;
       this.drove = false;
-      this.think(this.rng.range(...this.level.thinkTime));
+      if (isCrateFalling(game)) {
+        this.phase = PHASE.CRATE;
+        this.timer = CRATE_WAIT;
+      } else {
+        this.think(this.rng.range(...this.level.thinkTime));
+      }
     } else if (this.phase === PHASE.DRIVE) {
       this.think(AFTER_DRIVE_THINK); // приехали — прицелиться заново
     }
 
     switch (this.phase) {
+      case PHASE.CRATE:
+        // Как человек: сначала посмотреть, куда сядет ящик, потом решать — ехать за ним, сбить или стрелять.
+        this.timer -= dt;
+        if (this.timer <= 0 || !isCrateFalling(game)) this.think(this.rng.range(...this.level.thinkTime));
+        break;
       case PHASE.THINK: {
         // Думать «на экране» и считать план — одновременно; действует, когда готово и то и другое.
         this.timer -= dt;
@@ -140,7 +152,7 @@ export class Bot {
     const { game, tank } = this;
     if (plan.drive) {
       this.drove = true;
-      if (game.startDrive(plan.drive, { distance: MOVE.botDistance })) {
+      if (game.startDrive(plan.drive, { distance: plan.distance ?? MOVE.botDistance })) {
         this.phase = PHASE.DRIVE;
         return;
       }
@@ -235,6 +247,11 @@ export class Bot {
     const { rng } = this;
     return (rng.next() + rng.next() + rng.next() - 1.5) * 1.4;
   }
+}
+
+/** Спускается ли сейчас ящик с припасами на парашюте. */
+function isCrateFalling(game) {
+  return game.hazards.some((h) => h.type === 'crates' && h.list.some((crate) => crate.chute));
 }
 
 function normalizeAngle(angle) {
