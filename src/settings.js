@@ -17,6 +17,9 @@ export const SHAKE = { ON: 'on', OFF: 'off' };
 /** След прошлого выстрела — пунктир, куда улетел твой прошлый снаряд. */
 export const TRAIL = { ON: 'on', OFF: 'off' };
 
+/** Ящики с припасами в обычной партии (в аркаде их нет). Действует со следующей партии. */
+export const CRATES = { ON: 'on', OFF: 'off' };
+
 /** Темп бота: «быстрый» меньше думает и быстрее крутит ствол. */
 export const BOT_PACE = { NORMAL: 'normal', FAST: 'fast' };
 
@@ -30,6 +33,7 @@ const DEFAULTS = {
   mapId: MAPS[0].id,
   shake: SHAKE.ON,
   trail: TRAIL.ON,
+  crates: CRATES.ON,
   botPace: BOT_PACE.NORMAL,
 };
 
@@ -42,6 +46,7 @@ const ALLOWED = {
   mapId: [...MAPS.map((map) => map.id), RANDOM_MAP],
   shake: Object.values(SHAKE),
   trail: Object.values(TRAIL),
+  crates: Object.values(CRATES),
   botPace: Object.values(BOT_PACE),
 };
 

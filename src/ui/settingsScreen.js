@@ -1,7 +1,7 @@
-// «Настройки»: язык, тряска экрана, след прошлого выстрела, темп бота. Сохраняются сразу при выборе.
+// «Настройки»: язык, тряска экрана, след прошлого выстрела, ящики с припасами, темп бота. Сохраняются сразу при выборе.
 
 import { getLanguage, onLanguageChange, setLanguage, t } from '../i18n/i18n.js';
-import { BOT_PACE, SHAKE, TRAIL } from '../settings.js';
+import { BOT_PACE, CRATES, SHAKE, TRAIL } from '../settings.js';
 
 /** Строки настроек: key — поле в settings (кроме языка — он хранится в i18n). */
 const ROWS = [
@@ -27,6 +27,14 @@ const ROWS = [
     choices: [
       { value: TRAIL.ON, textKey: 'settings.on', hintKey: 'settings.trail.on.hint' },
       { value: TRAIL.OFF, textKey: 'settings.off', hintKey: 'settings.trail.off.hint' },
+    ],
+  },
+  {
+    key: 'crates',
+    labelKey: 'settings.crates',
+    choices: [
+      { value: CRATES.ON, textKey: 'settings.on', hintKey: 'settings.crates.on.hint' },
+      { value: CRATES.OFF, textKey: 'settings.off', hintKey: 'settings.crates.off.hint' },
     ],
   },
   {

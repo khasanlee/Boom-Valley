@@ -1,7 +1,8 @@
-// Отрисовка опасностей карты: зыбучий песок, вулканы, сосульки, курицы.
+// Отрисовка опасностей карты: зыбучий песок, вулканы, сосульки, курицы — и ящиков с припасами.
 // Слой 'ground' рисуется сразу после земли, 'sky' — поверх снарядов.
 
 import { OUTLINE_COLOR } from '../config.js';
+import { CRATE } from '../world/crates.js';
 import { ICE_LEDGE } from '../world/hazards/icicles.js';
 import { pixelCircle, pixelRect, toPx } from './pixel.js';
 
@@ -10,7 +11,53 @@ const DRAW = {
   vents: drawVents,
   icicles: drawIcicles,
   chickens: drawChickens,
+  crates: drawCrates,
 };
+
+const CRATE_WOOD = '#c08a52';
+const CRATE_DARK = '#8a5a32';
+const CHUTE = ['#f8f8f1', '#e8625a'];
+
+/** Ящик с припасами: деревянный, с перекрестьем; пока спускается — над ним парашют в полоску. */
+function drawCrates(ctx, hazard, game, time) {
+  const size = toPx(CRATE.half * 2);
+  for (const crate of hazard.list) {
+    const x = toPx(crate.x) - size / 2;
+    const y = toPx(crate.y) - size;
+    // Последний ход перед тем, как исчезнуть, — мигает.
+    if (crate.turnsLeft <= 1 && Math.floor(time * 4) % 2 === 0) continue;
+    if (crate.chute) drawChute(ctx, x + size / 2, y, time + crate.x);
+    pixelRect(ctx, x - 1, y - 1, size + 2, size + 2, OUTLINE_COLOR);
+    pixelRect(ctx, x, y, size, size, CRATE_WOOD);
+    pixelRect(ctx, x, y + 3, size, 1, CRATE_DARK); // доски
+    pixelRect(ctx, x, y, 1, size, CRATE_DARK);
+    pixelRect(ctx, x + size - 1, y, 1, size, CRATE_DARK);
+    pixelRect(ctx, x + 3, y + 1, 2, size - 2, '#f6d58e'); // жёлтая лента крест-накрест
+    pixelRect(ctx, x + 1, y + 4, size - 2, 1, '#f6d58e');
+    pixelRect(ctx, x + 1, y + 1, 1, 1, '#e0b07a'); // блик
+  }
+}
+
+/** Парашют: полосатый купол и стропы к ящику; чуть покачивается. */
+function drawChute(ctx, cx, crateTop, time) {
+  const sway = Math.round(Math.sin(time * 2) * 1.5);
+  const top = crateTop - 12;
+  const r = 7;
+  for (let row = 0; row < 5; row++) {
+    const half = Math.round(Math.sqrt(r * r - (5 - row) ** 2 * 1.6) || 2);
+    pixelRect(ctx, cx + sway - half - 1, top + row, half * 2 + 3, 1, OUTLINE_COLOR);
+    for (let px = -half; px <= half; px++) {
+      pixelRect(ctx, cx + sway + px, top + row, 1, 1, CHUTE[Math.floor((px + half) / 3) % 2]);
+    }
+  }
+  pixelRect(ctx, cx + sway - r - 1, top + 5, r * 2 + 3, 1, OUTLINE_COLOR);
+  // Стропы — от краёв купола к углам ящика.
+  for (let i = 1; i < 7; i++) {
+    const t = i / 7;
+    pixelRect(ctx, Math.round(cx + sway - r + (sway * -1 + r - 3) * t), top + 5 + i, 1, 1, OUTLINE_COLOR);
+    pixelRect(ctx, Math.round(cx + sway + r - (sway + r - 3) * t), top + 5 + i, 1, 1, OUTLINE_COLOR);
+  }
+}
 
 export function drawHazards(ctx, game, layer, time) {
   for (const hazard of game.hazards) {

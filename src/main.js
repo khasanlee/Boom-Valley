@@ -24,6 +24,7 @@ import { GameOverScreen } from './ui/gameOverScreen.js';
 import { Hud } from './ui/hud.js';
 import { Scoreboard } from './ui/scoreboard.js';
 import { TurnBanner } from './ui/turnBanner.js';
+import { PickupToast } from './ui/pickupToast.js';
 import { installWoodArt } from './ui/art/woodArt.js';
 import { HelpScreen } from './ui/helpScreen.js';
 import { MainMenu } from './ui/mainMenu.js';
@@ -31,7 +32,7 @@ import { MenuScene } from './ui/art/menuScene.js';
 import { Screens } from './ui/screens.js';
 import { SettingsScreen } from './ui/settingsScreen.js';
 import { Topbar } from './ui/topbar.js';
-import { BOT_PACE, OPPONENT, SHAKE, TRAIL, loadSettings, saveSettings } from './settings.js';
+import { BOT_PACE, CRATES, OPPONENT, SHAKE, TRAIL, loadSettings, saveSettings } from './settings.js';
 
 installWoodArt(); // деревянные таблички для кнопок и панелей
 
@@ -53,7 +54,8 @@ function newGame() {
   arcadeLevel = null;
   const { mode, weaponMode, mapId, opponent, botLevel } = settings;
   const rng = createRandom();
-  game = new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng, showDeal: true });
+  const crates = settings.crates === CRATES.ON;
+  game = new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng, showDeal: true, crates });
   bot = opponent === OPPONENT.BOT ? new Bot({ game, tank: game.tanks[1], level: botLevel }) : null;
   applyGameSettings();
 }
@@ -135,6 +137,7 @@ const ui = [
   new DealScreen(document.getElementById('deal'), { getGame }),
   new Scoreboard(document.getElementById('scoreboard'), { getGame }),
   new TurnBanner(document.getElementById('turn-banner'), { getGame }),
+  new PickupToast(document.getElementById('pickup-toast'), { getGame }),
   new GameOverScreen(document.getElementById('game-over'), {
     getGame,
     onPlayAgain: restart,

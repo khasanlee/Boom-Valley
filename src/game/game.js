@@ -25,6 +25,7 @@ import { Wind } from '../world/wind.js';
 import { CATEGORY } from '../weapons/defineWeapon.js';
 import { createHazards } from '../world/hazards/index.js';
 import { placeRocks } from '../world/rocks.js';
+import { Crates } from '../world/crates.js';
 import { pickSpawns } from '../world/spawn.js';
 import { dealRandomArsenals } from './arsenal.js';
 import { isOutOfWorld, traceSegment } from './collision.js';
@@ -53,8 +54,11 @@ const TRAIL_POINTS = 400; // и сколько точек у каждого
 const TRAIL_SPACING = 9; // точки следа — не чаще чем через столько px
 
 export class Game {
-  /** showDeal — перед боем показать случайные наборы (экран ui/dealScreen.js); без него бой начинается сразу. */
-  constructor({ map, mode = WIN_MODE.SCORE, weaponMode = WEAPON_MODE.DRAFT, input, pointer, rng, showDeal = false }) {
+  /**
+   * showDeal — перед боем показать случайные наборы (экран ui/dealScreen.js); без него бой начинается сразу.
+   * crates — время от времени сбрасывать ящики с припасами (world/crates.js).
+   */
+  constructor({ map, mode = WIN_MODE.SCORE, weaponMode = WEAPON_MODE.DRAFT, input, pointer, rng, showDeal = false, crates = false }) {
     this.map = map;
     this.mode = mode;
     this.weaponMode = weaponMode;
@@ -83,6 +87,8 @@ export class Game {
 
     // Опасности карты: зыбучие пески, вулканы, сосульки, курицы.
     this.hazards = createHazards(map, this, rng, spawnXs);
+    if (crates) this.hazards.push(new Crates(this, rng));
+    this.pickups = []; // что танки достали из ящиков — для всплывающей таблички (ui/pickupToast.js)
     this.obstacles = this.hazards.filter((hazard) => hazard.hitTest);
 
     this.wind = new Wind(rng);
@@ -741,6 +747,7 @@ export class Game {
     }
     this.turn += 1;
     this.rollWind();
+    for (const hazard of this.hazards) hazard.onTurnStart?.(this);
     this.clearPressed();
     this.charging = false;
     this.state = GAME_STATE.AIMING;

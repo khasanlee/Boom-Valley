@@ -134,7 +134,7 @@
   "help.turn.3": "Watch the wind (top right): it pushes shells, most of all slow and high ones.",
   "help.turn.4": "Hold A / D to drive. Fuel is shared across the whole match and never refills — see the bar on the right.",
   "help.world": "Ground and maps",
-  "help.world.text": "Explosions eat the ground. If the ground under a tank is blown away, it falls and takes damage from the height. Every map has its own hazard — see the Maps tab.",
+  "help.world.text": "Explosions eat the ground. If the ground under a tank is blown away, it falls and takes damage from the height. Every map has its own hazard — see the Maps tab. From turn 3, supply crates sometimes float down — hit one or drive up to it.",
   "help.arsenal": "Weapons",
   "help.arsenal.text": "Each player has 12 weapons, one shot each. Before the battle they are drafted in turns or split at random. At most two power weapons each.",
   "help.keys": "Controls",
@@ -166,6 +166,9 @@
   "settings.trail": "Shot trail",
   "settings.trail.on.hint": "While you aim, a dotted line shows where your last shell flew.",
   "settings.trail.off.hint": "No hint: only the last-power mark on the bar.",
+  "settings.crates": "Crates",
+  "settings.crates.on.hint": "From turn 3 a crate sometimes floats down: a weapon, fuel, a shield or repair. Hit it, blast it or drive up to it. Applies from the next match.",
+  "settings.crates.off.hint": "No crates: only your own weapons. Applies from the next match.",
   "settings.botPace": "Bot pace",
   "settings.botPace.normal": "Normal",
   "settings.botPace.fast": "Fast",
@@ -217,5 +220,9 @@
   "arcade.hills.8.goal": "Chapter boss: 120 HP, shields, repair and a Meteor Shower. Plays like the hard bot.",
   "arcade.veteran": "Veteran",
   "arcade.result.destroyed": "You were knocked out. Try again — the terrain will be new.",
-  "arcade.result.survived": "You ran out of weapons and the opponent is still standing. You have to destroy it."
+  "arcade.result.survived": "You ran out of weapons and the opponent is still standing. You have to destroy it.",
+  "pickup.got": "{name}: {what}",
+  "pickup.fuel": "+60 fuel",
+  "pickup.shield": "Shield",
+  "pickup.repair": "+20 HP"
 }

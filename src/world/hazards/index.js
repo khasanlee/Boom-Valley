@@ -7,7 +7,8 @@
 //   onProjectileHit(game, projectile, hit)  — снаряд врезался (hit.target — во что именно);
 //   onExplosion(game, x, y, radius, attacker) — рядом был взрыв;
 //   onTankSettled(game, tank) → boolean     — танк стоит на месте; true — что-то началось;
-//   teleportSpot(game, tank) → x | null     — куда телепорт может выбросить танк.
+//   teleportSpot(game, tank) → x | null     — куда телепорт может выбросить танк;
+//   onTurnStart(game)                       — начался новый ход (ящики с припасами, world/crates.js).
 
 import { Chickens } from './chickens.js';
 import { Icicles } from './icicles.js';
