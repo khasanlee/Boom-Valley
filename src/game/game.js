@@ -24,6 +24,7 @@ import { generateHeights } from '../world/terrainGenerator.js';
 import { Wind } from '../world/wind.js';
 import { CATEGORY } from '../weapons/defineWeapon.js';
 import { createHazards } from '../world/hazards/index.js';
+import { applyGrid, standingY } from '../editor/customMap.js';
 import { placeRocks } from '../world/rocks.js';
 import { Crates } from '../world/crates.js';
 import { pickSpawns } from '../world/spawn.js';
@@ -66,14 +67,21 @@ export class Game {
     this.pointer = pointer; // мышь над полем
     this.rng = rng;
 
-    // Танки каждую партию стоят в разных местах.
-    const spawn = pickSpawns(map, rng);
-    if (swapSides) spawn.reverse();
-    const spawnXs = spawn.map((share) => Math.round(share * WORLD.width));
-    const heights = generateHeights(WORLD.width, WORLD.height, map.terrain, spawn, rng);
     this.terrain = new Terrain(WORLD.width, WORLD.height, map.palette);
-    this.terrain.fillFromHeights(heights);
-    placeRocks(this.terrain, map.rocks, spawnXs, rng);
+    let spawnXs;
+    if (map.custom) {
+      // Своя карта из редактора: рельеф и места танков нарисованы заранее.
+      spawnXs = map.custom.spawn.map(({ x }) => Math.round(x));
+      applyGrid(this.terrain, map.custom.grid);
+    } else {
+      // Танки каждую партию стоят в разных местах.
+      const spawn = pickSpawns(map, rng);
+      if (swapSides) spawn.reverse();
+      spawnXs = spawn.map((share) => Math.round(share * WORLD.width));
+      const heights = generateHeights(WORLD.width, WORLD.height, map.terrain, spawn, rng);
+      this.terrain.fillFromHeights(heights);
+      placeRocks(this.terrain, map.rocks, spawnXs, rng);
+    }
 
     this.tanks = PLAYERS.map(
       (player) =>
@@ -84,7 +92,10 @@ export class Game {
           fuel: MOVE.fuel,
         }),
     );
-    for (const tank of this.tanks) tank.placeOnGround(this.terrain);
+    this.tanks.forEach((tank, i) => {
+      const at = map.custom?.spawn[i];
+      tank.placeOnGround(this.terrain, at ? (standingY(this.terrain, at.x, at.y) ?? 0) : 0);
+    });
     // Стволы смотрят друг на друга, кто бы где ни стоял.
     for (const tank of this.tanks) {
       const enemy = this.tanks.find((other) => other !== tank);

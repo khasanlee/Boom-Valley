@@ -1032,9 +1032,22 @@ body:not(.in-menu) .menu-scene {
 
 .menu-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 14px;
   margin-top: 8px;
+}
+
+/* В главном меню кнопок много: ширина по надписи, чтобы ряд помещался и в небольшом окне. */
+#menu .menu-actions {
+  gap: 10px;
+}
+
+#menu .menu-actions .wood-btn {
+  width: auto;
+  min-width: 150px;
+  padding: 0 12px;
 }
 
 
@@ -1617,4 +1630,122 @@ body:not(.in-menu) .menu-scene {
   .ach-toast {
     animation: none;
   }
+}
+
+/* ─── Редактор карт ─── */
+
+.editor-inner {
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.editor-inner .screen-title {
+  font-size: 34px;
+}
+
+.editor-body {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.editor-tools {
+  width: 290px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 4px;
+}
+
+.editor-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.editor-row .menu-label {
+  font-size: 15px;
+}
+
+.editor-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+/* Небольшие таблички: в панели их много. */
+.editor-choices .menu-choice {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  font-size: 13px;
+  white-space: nowrap;
+  border-width: 9px;
+  border-image-width: 9px;
+}
+
+/* Вид карты — мини-картинки карт. */
+.editor-style {
+  flex: 1 1 0;
+  padding: 0;
+  background: none;
+  border: 2px solid #2e1d10;
+  cursor: pointer;
+  filter: brightness(0.7) saturate(0.8);
+}
+
+.editor-style img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+}
+
+.editor-style:hover {
+  filter: none;
+}
+
+.editor-style.is-selected {
+  border-color: #ffe9a8;
+  filter: none;
+  box-shadow: 0 0 0 2px #2e1d10;
+}
+
+.editor-hint {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+
+.editor-stage {
+  display: flex;
+  padding: 6px;
+  border: 14px solid transparent;
+  border-image: var(--wood) 8 fill / 14px round;
+  image-rendering: pixelated;
+}
+
+/* Поле 16:9: занимает, сколько позволяет окно. */
+.editor-canvas {
+  display: block;
+  width: min(calc(100vw - 400px), calc((100vh - 262px) * 16 / 9), 1040px);
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.editor-status {
+  margin: 0;
+  font-size: 16px;
+  color: var(--wood-text);
+  text-shadow: var(--pixel-outline);
+}
+
+.editor-status.is-problem {
+  color: #f49a8f;
+}
+
+.editor-inner .menu-actions {
+  margin-top: 0;
 }

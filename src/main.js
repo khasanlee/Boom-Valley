@@ -18,12 +18,14 @@ import { applyTranslations } from './i18n/i18n.js';
 import { resolveMap } from './maps/index.js';
 import { Renderer } from './render/renderer.js';
 import { AchievementTracker } from './achievements/tracker.js';
+import { toGameMap } from './editor/customMap.js';
 import { AchievementToast } from './ui/achievementToast.js';
 import { AchievementsScreen } from './ui/achievementsScreen.js';
 import { ArcadeScreen } from './ui/arcadeScreen.js';
 import { ArsenalPanel } from './ui/arsenalPanel.js';
 import { DealScreen } from './ui/dealScreen.js';
 import { DraftScreen } from './ui/draftScreen.js';
+import { EditorScreen } from './ui/editorScreen.js';
 import { GameOverScreen } from './ui/gameOverScreen.js';
 import { Hud } from './ui/hud.js';
 import { Scoreboard } from './ui/scoreboard.js';
@@ -51,6 +53,7 @@ const settings = loadSettings();
 let game = null;
 let bot = null; // компьютерный соперник (если выбран в меню) — играет за второй танк
 let arcadeLevel = null; // уровень аркады, если сейчас идёт он
+let customMap = null; // своя карта из редактора, если играем на ней
 newGame();
 
 /** Новая партия с текущими настройками. */
@@ -60,7 +63,9 @@ function newGame() {
   const rng = createRandom();
   const crates = settings.crates === CRATES.ON;
   const swapSides = rng.next() < 0.5; // кто слева, а кто справа — каждый раз жребий
-  game = new Game({ map: resolveMap(mapId, rng), mode, weaponMode, input, pointer, rng, showDeal: true, crates, swapSides });
+  // Своя карта: рельеф и места танков — из редактора (стороны не меняются — как нарисовано).
+  const map = customMap ? toGameMap(customMap) : resolveMap(mapId, rng);
+  game = new Game({ map, mode, weaponMode, input, pointer, rng, showDeal: true, crates, swapSides });
   bot = opponent === OPPONENT.BOT ? new Bot({ game, tank: game.tanks[1], level: botLevel }) : null;
   applyGameSettings();
 }
@@ -68,6 +73,7 @@ function newGame() {
 /** Уровень аркады: расклад и соперник берутся из уровня, а не из настроек меню. */
 function playArcade(level) {
   arcadeLevel = level;
+  customMap = null;
   ({ game, bot } = createArcadeGame(level, { input, pointer }));
   applyGameSettings();
   hasStarted = true;
@@ -101,6 +107,7 @@ const screens = new Screens({
     canContinue,
     onStart: () => {
       hasStarted = true;
+      customMap = null;
       newGame();
       screens.close();
     },
@@ -109,6 +116,7 @@ const screens = new Screens({
     onHelp: () => screens.show('help'),
     onSettings: () => screens.show('settings'),
     onAchievements: () => screens.show('achievements'),
+    onEditor: () => screens.show('editor'),
   }),
   arcade: new ArcadeScreen(document.getElementById('arcade'), {
     onPlay: playArcade,
@@ -116,6 +124,15 @@ const screens = new Screens({
   }),
   help: new HelpScreen(document.getElementById('help'), { onBack: () => screens.show('menu') }),
   achievements: new AchievementsScreen(document.getElementById('achievements'), { onBack: () => screens.show('menu') }),
+  editor: new EditorScreen(document.getElementById('editor'), {
+    onPlay: (custom) => {
+      customMap = custom;
+      hasStarted = true;
+      newGame();
+      screens.close();
+    },
+    onBack: () => screens.show('menu'),
+  }),
   settings: new SettingsScreen(document.getElementById('settings'), {
     settings,
     onChange: save,

@@ -132,7 +132,8 @@ export class AchievementTracker {
 
   /** Партия доиграна: победы, карты, аркада. */
   finish(game) {
-    if (addProgress('maps', game.map.id) >= MAPS.length) unlock('tourist');
+    // «Турист» — только настоящие карты, своя из редактора не в счёт.
+    if (MAPS.some((map) => map.id === game.map.id) && addProgress('maps', game.map.id) >= MAPS.length) unlock('tourist');
 
     if (game.arcade) {
       arcadeOutcome(game); // запоминает звёзды уровня (повторный вызов ничего не меняет)

@@ -44,7 +44,7 @@ export class Topbar {
       el.mapName.textContent = arcade
         ? t('arcade.topbar', { n: arcade.number, name: t(arcade.level.nameKey) })
         : t(game.map.nameKey);
-      el.newMap.textContent = t(arcade ? 'arcade.restart' : 'hud.newMap');
+      el.newMap.textContent = t(arcade || game.map.custom ? 'arcade.restart' : 'hud.newMap'); // своё поле — то же самое
     });
     this.cache.sync('language', getLanguage(), (language) => {
       el.language.textContent = language === 'ru' ? 'EN' : 'RU';

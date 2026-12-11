@@ -123,9 +123,9 @@ export class Tank {
     this.power = clamp(value, TANK.minPower, TANK.maxPower);
   }
 
-  /** Поставить танк на поверхность земли. */
-  placeOnGround(terrain) {
-    this.y = terrain.surfaceY(this.x, 0);
+  /** Поставить танк на поверхность земли: на первую землю под высотой fromY. */
+  placeOnGround(terrain, fromY = 0) {
+    this.y = terrain.surfaceY(this.x, fromY);
     this.vy = 0;
     this.falling = false;
     this.jumping = false; // летит в прыжке — падением управляет прыжок, а не update()

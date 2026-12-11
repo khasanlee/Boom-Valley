@@ -61,9 +61,10 @@ export class MainMenu {
   /**
    * @param {HTMLElement} root элемент меню
    * @param {{settings: object, onStart: () => void, onContinue: () => void, onArcade: () => void, onHelp: () => void,
-   *          onSettings: () => void, onAchievements: () => void, canContinue: () => boolean, onChange: () => void}} handlers
+   *          onSettings: () => void, onAchievements: () => void,
+   *          onEditor: () => void, canContinue: () => boolean, onChange: () => void}} handlers
    */
-  constructor(root, { settings, onStart, onContinue, onArcade, onHelp, onSettings, onAchievements, canContinue, onChange }) {
+  constructor(root, { settings, onStart, onContinue, onArcade, onHelp, onSettings, onAchievements, onEditor, canContinue, onChange }) {
     this.root = root;
     this.settings = settings;
     this.canContinue = canContinue;
@@ -100,6 +101,8 @@ export class MainMenu {
         onSettings();
       } else if (button.dataset.menu === 'achievements') {
         onAchievements();
+      } else if (button.dataset.menu === 'editor') {
+        onEditor();
       }
     });
 
@@ -160,6 +163,7 @@ export class MainMenu {
           <button class="wood-btn" data-menu="arcade">${t('menu.arcade')}</button>
           <button class="wood-btn" data-menu="help">${t('menu.help')}</button>
           <button class="wood-btn" data-menu="settings">${t('menu.settings')}</button>
+          <button class="wood-btn" data-menu="editor">${t('menu.editor')}</button>
           <button class="wood-btn" data-menu="achievements">${t('menu.achievements')}</button>
         </div>
       </div>
@@ -232,6 +236,7 @@ MainMenu.prototype.renderStage = function renderStage() {
         <button class="stage-link" data-menu="arcade">${t('menu.arcade')}</button>
         <button class="stage-link" data-menu="help">${t('menu.help')}</button>
         <button class="stage-link" data-menu="settings">${t('menu.settings')}</button>
+        <button class="stage-link" data-menu="editor">${t('menu.editor')}</button>
         <button class="stage-link" data-menu="achievements">${t('menu.achievements')}</button>
       </nav>
     </div>
