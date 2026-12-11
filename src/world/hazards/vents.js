@@ -34,7 +34,7 @@ const VENT_BOLT = defineWeapon({
     if (projectile.trail.length > 30) projectile.trail.shift();
 
     if (d.t >= 1) {
-      if (!d.target.destroyed) game.applyDamage(d.target, BURST_DAMAGE, projectile.owner);
+      if (!d.target.destroyed) game.applyDamage(d.target, BURST_DAMAGE, projectile.owner, { cause: 'ventBolt' });
       game.spawnEffect(x, y, 16, 'blast');
       projectile.alive = false;
     }

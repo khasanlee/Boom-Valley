@@ -95,6 +95,7 @@ export class Game {
     this.hazards = createHazards(map, this, rng, spawnXs);
     if (crates) this.hazards.push(new Crates(this, rng));
     this.pickups = []; // что танки достали из ящиков — для всплывающей таблички (ui/pickupToast.js)
+    this.events = []; // что случилось в партии: выстрелы, урон и его причина, ящики — для достижений (achievements/)
     this.obstacles = this.hazards.filter((hazard) => hazard.hitTest);
 
     this.wind = new Wind(rng);
@@ -204,6 +205,7 @@ export class Game {
 
     const weapon = tank.takeSelectedWeapon();
     tank.stats.shots += 1;
+    this.emit('shot', { tank, weapon, last: tank.shotsLeft === 0 });
     if (!weapon.instant) tank.lastPower = tank.power;
     this.shot = { shooter: tank, damage: 0, trail: null };
     // След выстрела запоминаем только у оружия, которое летит из ствола: по нему удобно поправлять прицел.
@@ -323,12 +325,14 @@ export class Game {
       damage: projectile.damage,
       attacker: projectile.owner,
       directTank,
+      cause: projectile.weapon?.id,
       ...overrides,
     });
   }
 
   /** Взрыв: воронка в земле (чуть шире радиуса урона), анимация и урон по танкам. */
-  explode(x, y, { radius, damage, attacker, directTank = null }) {
+  /** cause — чем нанесён урон (id оружия, 'mine'…): только для достижений. */
+  explode(x, y, { radius, damage, attacker, directTank = null, cause = null }) {
     if (radius <= 0) return;
     const craterRadius = radius * EXPLOSION.carveScale;
     this.terrain.carveCircle(x, y, craterRadius, { scorch: true });
@@ -336,7 +340,7 @@ export class Game {
 
     for (const tank of this.tanks) {
       const amount = explosionDamage({ tank, x, y, radius, damage, direct: tank === directTank });
-      if (amount > 0) this.applyDamage(tank, amount, attacker);
+      if (amount > 0) this.applyDamage(tank, amount, attacker, { cause, direct: tank === directTank });
     }
     for (const hazard of this.hazards) hazard.onExplosion?.(this, x, y, radius, attacker);
     // Мины рядом с взрывом подрываются следом.
@@ -358,7 +362,7 @@ export class Game {
   /** Взрыв мины. directTank — танк, который на неё наехал (получает полный урон). */
   blowMine(mine, directTank = null) {
     this.mines = this.mines.filter((m) => m !== mine);
-    this.explode(mine.x, mine.y - 3, { radius: MINE.radius, damage: MINE.damage, attacker: mine.owner, directTank });
+    this.explode(mine.x, mine.y - 3, { radius: MINE.radius, damage: MINE.damage, attacker: mine.owner, directTank, cause: 'mine' });
   }
 
   updateMines(dt) {
@@ -387,11 +391,12 @@ export class Game {
    * «На очки»: урон по сопернику — очки стрелявшему; урон по себе — очки сопернику.
    * «Выживание»: урон отнимает здоровье.
    */
-  applyDamage(target, amount, attacker, { fromMap = false, fall = false } = {}) {
+  applyDamage(target, amount, attacker, { fromMap = false, fall = false, cause = null, direct = false } = {}) {
     if (target.destroyed) return;
 
     // Щит поглощает урон целиком и лопается (кроме урона от падения).
     if (target.shield && !fall) {
+      this.emit('shield', { target, attacker, amount, cause });
       target.shield = false;
       this.spawnEffect(target.x, target.center.y, 30, 'shield');
       this.showText(target, '0', SHIELD_COLOR);
@@ -414,8 +419,18 @@ export class Game {
     }
 
     this.showText(target, `-${amount}`, target === attacker ? SELF_DAMAGE_COLOR : DAMAGE_COLOR);
+    this.emit('damage', { target, attacker, amount, cause, direct });
 
-    if (this.mode === WIN_MODE.HP && target.hp <= 0) this.destroyTank(target);
+    if (this.mode === WIN_MODE.HP && target.hp <= 0) {
+      this.destroyTank(target);
+      this.emit('kill', { target, attacker, cause });
+    }
+  }
+
+  /** Записать событие партии (их читают достижения). Старые выбрасываются, если никто не читает. */
+  emit(type, data) {
+    this.events.push({ type, turn: this.turn, ...data });
+    if (this.events.length > 200) this.events.shift();
   }
 
   /** Всплывающий текст над танком: урон, «0» от щита, «+25» от ремонта. */
@@ -596,9 +611,11 @@ export class Game {
     tank.drowned = true;
     const { water, waterLight } = this.map.palette;
     this.particles.splash(tank.x, WATER_TOP, [waterLight, water, '#f8f8f1']);
-    if (this.mode !== WIN_MODE.HP) return;
     // Виноват тот, чей сейчас ход: его взрыв вырыл яму (или он сам съехал в пропасть).
-    this.applyDamage(tank, tank.hp, this.shot?.shooter ?? this.currentTank, { fall: true });
+    const attacker = this.shot?.shooter ?? this.currentTank;
+    this.emit('drown', { target: tank, attacker });
+    if (this.mode !== WIN_MODE.HP) return;
+    this.applyDamage(tank, tank.hp, attacker, { fall: true, cause: 'drown' });
   }
 
   /** Танк приземлился после падения или прыжка — облачко пыли. */
@@ -709,7 +726,7 @@ export class Game {
   applyFallDamage(tank, height) {
     const damage = fallDamage(height);
     // Виноват тот, чей сейчас ход: это его взрыв вырыл яму.
-    if (damage > 0) this.applyDamage(tank, damage, this.shot?.shooter ?? this.currentTank, { fall: true });
+    if (damage > 0) this.applyDamage(tank, damage, this.shot?.shooter ?? this.currentTank, { fall: true, cause: 'fall' });
   }
 
   destroyTank(tank) {

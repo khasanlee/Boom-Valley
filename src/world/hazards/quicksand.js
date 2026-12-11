@@ -48,7 +48,7 @@ export class Quicksand {
         tank,
         terrain: game.terrain,
         depth: SINK_DEPTH,
-        onDone: () => game.applyDamage(tank, DAMAGE, game.opponentOf(tank), { fromMap: true }),
+        onDone: () => game.applyDamage(tank, DAMAGE, game.opponentOf(tank), { fromMap: true, cause: 'quicksand' }),
       }),
     );
     game.spawnEffect(tank.x, tank.y, 30, 'dust');

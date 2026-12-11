@@ -22,9 +22,14 @@ const cache = new Map();
 
 /** Картинка иконки оружия (кэшируется). */
 export function getWeaponIconUrl(weapon) {
-  if (cache.has(weapon.id)) return cache.get(weapon.id);
+  return pixelIconUrl(weapon.id, weapon.icon);
+}
 
-  const rows = weapon.icon ?? [];
+/** Картинка по карте символов (той же палитры), кэш по ключу key — для иконок достижений и т. п. */
+export function pixelIconUrl(key, icon) {
+  if (cache.has(key)) return cache.get(key);
+
+  const rows = icon ?? [];
   const canvas = document.createElement('canvas');
   canvas.width = rows[0]?.length ?? 8;
   canvas.height = rows.length || 8;
@@ -39,7 +44,7 @@ export function getWeaponIconUrl(weapon) {
   });
 
   const url = canvas.toDataURL();
-  cache.set(weapon.id, url);
+  cache.set(key, url);
   return url;
 }
 

@@ -184,6 +184,7 @@ export class Crates {
       game.showText(tank, `+${healed}`, '#9be39b');
     }
     game.pickups.push({ tank, kind, weapon });
+    game.emit('crate', { tank, kind, inAir: crate.chute });
   }
 
   /** Оружие из ящика: обычное, изредка мощное; умений (щит, телепорт…) не бывает. */

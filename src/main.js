@@ -17,6 +17,9 @@ import { Game } from './game/game.js';
 import { applyTranslations } from './i18n/i18n.js';
 import { resolveMap } from './maps/index.js';
 import { Renderer } from './render/renderer.js';
+import { AchievementTracker } from './achievements/tracker.js';
+import { AchievementToast } from './ui/achievementToast.js';
+import { AchievementsScreen } from './ui/achievementsScreen.js';
 import { ArcadeScreen } from './ui/arcadeScreen.js';
 import { ArsenalPanel } from './ui/arsenalPanel.js';
 import { DealScreen } from './ui/dealScreen.js';
@@ -105,12 +108,14 @@ const screens = new Screens({
     onArcade: () => screens.show('arcade'),
     onHelp: () => screens.show('help'),
     onSettings: () => screens.show('settings'),
+    onAchievements: () => screens.show('achievements'),
   }),
   arcade: new ArcadeScreen(document.getElementById('arcade'), {
     onPlay: playArcade,
     onBack: () => screens.show('menu'),
   }),
   help: new HelpScreen(document.getElementById('help'), { onBack: () => screens.show('menu') }),
+  achievements: new AchievementsScreen(document.getElementById('achievements'), { onBack: () => screens.show('menu') }),
   settings: new SettingsScreen(document.getElementById('settings'), {
     settings,
     onChange: save,
@@ -131,6 +136,13 @@ window.addEventListener('keydown', (event) => {
 });
 
 const getGame = () => game;
+// Достижения: следим за партией, новые показываем табличкой сверху.
+const achievements = new AchievementTracker({
+  getGame,
+  getBot: () => bot,
+  getBotLevel: () => (arcadeLevel ? arcadeLevel.enemy.level : settings.botLevel),
+});
+new AchievementToast(document.getElementById('ach-toast'));
 const ui = [
   new Topbar(document, { getGame, onNewGame: restart, onMenu: openMenu }),
   new Hud(document, { getGame }),
@@ -163,5 +175,6 @@ startGameLoop({
     if (screens.isOpen) return; // поле скрыто — не тратим время на отрисовку
     renderer.render(game, dt);
     for (const part of ui) part.update();
+    achievements.update();
   },
 });
