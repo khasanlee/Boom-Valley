@@ -1,24 +1,60 @@
-// Ночная долина за главным меню: небо со звёздами и луной, слои холмов с соснами,
-// два танка на краях. Изредка один из них стреляет — снаряд летит дугой и лопается над долиной.
+// Долина за главным меню: небо, слои холмов с соснами, два танка на краях.
+// Изредка один из них стреляет — снаряд летит дугой и лопается над долиной.
+// Небо зависит от варианта оформления (ui/look.js): ночь со звёздами и луной, ясный день с солнцем и облаками
+// или закат с полосатым солнцем за хребтом.
 // Рисуется крупными пикселями (1 пиксель сцены = SCALE пикселей экрана), как и само поле.
 // Если в системе включено «уменьшить движение», сцена неподвижна.
 
 import { PLAYERS } from '../../config.js';
 import { createRandom } from '../../core/random.js';
+import { LOOK } from '../look.js';
 import { getTankSprite, TANK_SPRITE_HEIGHT, TANK_SPRITE_WIDTH } from '../../render/sprites/tankSprite.js';
 
 const SCALE = 3;
 const OUTLINE = '#2a160c';
 
-const SKY = ['#1b2720', '#1e2b23', '#212f26', '#25342a', '#2a3a2e', '#2f4033', '#354738'];
-const STAR_COLORS = ['#c9d6b8', '#9fb8a3', '#f6d58e'];
-const FAR_RIDGE = '#2a3c2f';
-const PINE = '#24352a';
-const MID_HILLS = '#304836';
-const GRASS_LIGHT = '#82b089';
-const GRASS = '#4f7a46';
-const DIRT = '#5b3d28';
-const DIRT_DARK = '#51362a';
+/** Цвета долины для каждого варианта оформления. */
+const SCENES = {
+  classic: {
+    sky: ['#1b2720', '#1e2b23', '#212f26', '#25342a', '#2a3a2e', '#2f4033', '#354738'],
+    stars: { colors: ['#c9d6b8', '#9fb8a3', '#f6d58e'], per: 6, top: 0.4 },
+    moon: true,
+    farRidge: '#2a3c2f',
+    pine: '#24352a',
+    midHills: '#304836',
+    grassLight: '#82b089',
+    grass: '#4f7a46',
+    dirt: '#5b3d28',
+    dirtDark: '#51362a',
+    trail: '#9fb8a3',
+  },
+  day: {
+    sky: ['#5fb8e0', '#6cc0e4', '#7bc9e8', '#8cd2eb', '#9ddaee', '#aee2f0', '#bfe9f1'],
+    sun: { x: 0.14, y: 0.17, r: 10, color: '#fff1a6', halo: '#d2f0f2' },
+    clouds: true,
+    farRidge: '#9cc9b2',
+    pine: '#7fb59b',
+    midHills: '#86bf73',
+    grassLight: '#b6e070',
+    grass: '#6fae45',
+    dirt: '#c98a5a',
+    dirtDark: '#b97a4d',
+    trail: '#ffffff',
+  },
+  dusk: {
+    sky: ['#2a1b3d', '#3b2150', '#58285c', '#7f3160', '#a8445a', '#d0614f', '#ef8a52', '#f8b05e'],
+    stars: { colors: ['#f3d9c0', '#e8b9d4'], per: 16, top: 0.22 },
+    sun: { x: 0.87, y: 0.52, r: 24, color: '#ffd27a', stripes: '#f8b05e' },
+    farRidge: '#5b2f55',
+    pine: '#46254a',
+    midHills: '#3d2142',
+    grassLight: '#f0a35e',
+    grass: '#9a5a4a',
+    dirt: '#3a2236',
+    dirtDark: '#33202f',
+    trail: '#ffd9a0',
+  },
+};
 const FIRE = ['#ffe9a8', '#f6d58e', '#ef9a5c', '#e8625a'];
 const SMOKE = '#7f8b85';
 
@@ -82,36 +118,45 @@ export class MenuScene {
     layer.height = h;
     const ctx = layer.getContext('2d');
     const rng = createRandom(7);
+    const scene = SCENES[LOOK];
 
     // Небо полосами: к горизонту светлее.
     const skyBottom = Math.round(h * 0.72);
-    SKY.forEach((color, i) => {
-      const y0 = Math.round((skyBottom * i) / SKY.length);
+    scene.sky.forEach((color, i) => {
+      const y0 = Math.round((skyBottom * i) / scene.sky.length);
       ctx.fillStyle = color;
       ctx.fillRect(0, y0, w, skyBottom - y0);
     });
 
-    // Звёзды — только в верхней половине неба.
-    for (let i = 0; i < w / 6; i++) {
-      ctx.fillStyle = STAR_COLORS[rng.int(0, STAR_COLORS.length - 1)];
-      ctx.fillRect(rng.int(0, w), rng.int(0, Math.round(h * 0.4)), 1, 1);
+    // Звёзды — только в верхней части неба.
+    if (scene.stars) {
+      const { colors, per, top } = scene.stars;
+      for (let i = 0; i < w / per; i++) {
+        ctx.fillStyle = colors[rng.int(0, colors.length - 1)];
+        ctx.fillRect(rng.int(0, w), rng.int(0, Math.round(h * top)), 1, 1);
+      }
     }
 
     // Луна с ореолом и парой кратеров.
-    const moon = { x: Math.round(w * 0.83), y: Math.round(h * 0.16), r: 9 };
-    disc(ctx, moon.x, moon.y, moon.r + 4, '#2c3d31');
-    disc(ctx, moon.x, moon.y, moon.r, '#e9e4c4');
-    disc(ctx, moon.x - 3, moon.y - 2, 2, '#cfc9a6');
-    disc(ctx, moon.x + 3, moon.y + 3, 1.5, '#cfc9a6');
+    if (scene.moon) {
+      const moon = { x: Math.round(w * 0.83), y: Math.round(h * 0.16), r: 9 };
+      disc(ctx, moon.x, moon.y, moon.r + 4, '#2c3d31');
+      disc(ctx, moon.x, moon.y, moon.r, '#e9e4c4');
+      disc(ctx, moon.x - 3, moon.y - 2, 2, '#cfc9a6');
+      disc(ctx, moon.x + 3, moon.y + 3, 1.5, '#cfc9a6');
+    }
+    if (scene.sun) drawSun(ctx, w, h, scene.sun);
+    if (scene.clouds) for (let i = 0; i < 5; i++) cloud(ctx, rng.range(0.05, 0.95) * w, rng.range(0.08, 0.38) * h, rng.int(8, 16));
 
     // Дальний хребет и сосны на нём.
     const far = (x) => h * 0.6 + Math.sin(x * 0.021) * h * 0.04 + Math.sin(x * 0.057 + 1) * h * 0.015;
-    fillBelow(ctx, w, h, far, FAR_RIDGE);
+    fillBelow(ctx, w, h, far, scene.farRidge);
+    ctx.fillStyle = scene.pine;
     for (let x = rng.int(2, 8); x < w; x += rng.int(5, 14)) pine(ctx, x, Math.round(far(x)) + 1, rng.int(6, 11));
 
     // Средние холмы.
     const mid = (x) => h * 0.7 + Math.sin(x * 0.015 + 2) * h * 0.035 + Math.sin(x * 0.043) * h * 0.012;
-    fillBelow(ctx, w, h, mid, MID_HILLS);
+    fillBelow(ctx, w, h, mid, scene.midHills);
 
     // Ближняя долина: высоко у краёв (там танки), низко посередине.
     this.ground = (x) => {
@@ -124,12 +169,12 @@ export class MenuScene {
       // Пласты земли — волнистые полосы двух оттенков, как на поле боя.
       const wave = Math.round(Math.sin(x * 0.06) * 2 + Math.sin(x * 0.17) * 1);
       for (let y = top; y < h; y++) {
-        ctx.fillStyle = Math.floor((y + wave) / 7) % 2 === 0 ? DIRT : DIRT_DARK;
+        ctx.fillStyle = Math.floor((y + wave) / 7) % 2 === 0 ? scene.dirt : scene.dirtDark;
         ctx.fillRect(x, y, 1, 1);
       }
-      ctx.fillStyle = GRASS;
+      ctx.fillStyle = scene.grass;
       ctx.fillRect(x, top, 1, 3);
-      ctx.fillStyle = GRASS_LIGHT;
+      ctx.fillStyle = scene.grassLight;
       ctx.fillRect(x, top, 1, 1);
     }
 
@@ -194,7 +239,7 @@ export class MenuScene {
       // Пунктирный след и сам снаряд — светится в темноте, как трассер.
       this.shell.trail.forEach((p, i) => {
         if (i % 3 !== 0) return;
-        ctx.fillStyle = '#9fb8a3';
+        ctx.fillStyle = SCENES[LOOK].trail;
         ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
       });
       const x = Math.round(this.shell.x);
@@ -243,9 +288,34 @@ function disc(ctx, cx, cy, r, color) {
   }
 }
 
-/** Силуэт сосны: ярусы, сужающиеся кверху. */
+/** Солнце: днём — с ореолом, на закате — большое, с полосами в нижней половине (садится за хребет). */
+function drawSun(ctx, w, h, sun) {
+  const x = Math.round(w * sun.x);
+  const y = Math.round(h * sun.y);
+  if (sun.halo) disc(ctx, x, y, sun.r + 4, sun.halo);
+  disc(ctx, x, y, sun.r, sun.color);
+  if (!sun.stripes) return;
+  ctx.fillStyle = sun.stripes;
+  for (let i = 0, dy = 3; dy < sun.r; i++, dy += 4 + i) {
+    const half = Math.floor(Math.sqrt(sun.r * sun.r - dy * dy));
+    ctx.fillRect(x - half, y + dy, half * 2 + 1, 1 + Math.floor(i / 2));
+  }
+}
+
+/** Пиксельное облако: несколько кругов с плоским дном; под ним — та же форма тенью на 2 пикселя ниже. */
+function cloud(ctx, x, y, size) {
+  const r = size / 3;
+  for (const [dy, color] of [[2, '#d9eef2'], [0, '#ffffff']]) {
+    disc(ctx, x - r, y + dy, r, color);
+    disc(ctx, x + r * 0.4, y + dy - r * 0.5, r * 1.25, color);
+    disc(ctx, x + r * 1.5, y + dy + r * 0.1, r * 0.9, color);
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x - r), Math.round(y + dy), Math.round(r * 2.5), Math.round(r));
+  }
+}
+
+/** Силуэт сосны: ярусы, сужающиеся кверху (цвет задаёт вызывающий). */
 function pine(ctx, x, baseY, height) {
-  ctx.fillStyle = PINE;
   for (let i = 0; i < height; i++) {
     const half = Math.floor(((height - i) / height) * (height / 3)) + (i % 3 === 0 ? 1 : 0);
     ctx.fillRect(x - half, baseY - i, half * 2 + 1, 1);

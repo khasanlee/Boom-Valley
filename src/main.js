@@ -4,6 +4,7 @@ import '@fontsource/jetbrains-mono/400.css'; // запасной шрифт, п�
 import '@fontsource/jetbrains-mono/700.css';
 import './styles/fonts.css';
 import './styles/main.css';
+import './styles/looks.css'; // новые варианты оформления главного экрана (ui/look.js)
 
 import { createArcadeGame } from './arcade/arcade.js';
 import { PHYSICS, WORLD } from './config.js';

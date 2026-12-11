@@ -7,6 +7,7 @@ import { WEAPON_MODE, WIN_MODE } from '../game/rules.js';
 import { MAPS, RANDOM_MAP } from '../maps/index.js';
 import { getMapPreviewUrl } from './art/mapPreview.js';
 import { BOT_LEVEL, OPPONENT } from '../settings.js';
+import { isNewLook } from './look.js';
 
 /** Строки меню. disabled — вариант пока недоступен; showIf — строка видна не всегда. */
 const ROWS = [
@@ -68,6 +69,7 @@ export class MainMenu {
     this.canContinue = canContinue;
     this.onChange = onChange;
     this.visible = false;
+    this.lastKey = 'opponent'; // новая раскладка: пояснение — к последней изменённой настройке
 
     root.addEventListener('click', (event) => {
       const button = event.target.closest('button');
@@ -75,6 +77,15 @@ export class MainMenu {
       button.blur();
       if (button.dataset.setting) {
         settings[button.dataset.setting] = button.dataset.value;
+        if (button.dataset.setting !== 'mapId') this.lastKey = button.dataset.setting;
+        this.onChange();
+        this.render();
+      } else if (button.dataset.mapStep) {
+        // Стрелки у большой картинки карты: соседняя карта по кругу.
+        const choices = ROWS.find((row) => row.maps).choices;
+        const index = choices.findIndex((c) => c.value === settings.mapId);
+        const next = (index + Number(button.dataset.mapStep) + choices.length) % choices.length;
+        settings.mapId = choices[next].value;
         this.onChange();
         this.render();
       } else if (button.dataset.menu === 'start') {
@@ -106,6 +117,10 @@ export class MainMenu {
 
   render() {
     if (!this.visible) return;
+    if (isNewLook) {
+      this.renderStage();
+      return;
+    }
     const rowHtml = (row) => {
       const selected = row.choices.find((c) => c.value === this.settings[row.key]) ?? row.choices[0];
       const buttons = row.choices
@@ -148,6 +163,76 @@ export class MainMenu {
     `;
   }
 }
+
+/**
+ * Новая раскладка (варианты «Ясный день» и «Закат»): слева — большая картинка выбранной карты
+ * с лентой остальных, справа — настройка боя и крупная кнопка «В бой!». Ниже — Аркада, Как играть, Настройки.
+ */
+MainMenu.prototype.renderStage = function renderStage() {
+  const { settings } = this;
+  const visible = ROWS.filter((row) => !row.showIf || row.showIf(settings));
+  const mapRow = ROWS.find((row) => row.maps);
+  const map = mapRow.choices.find((c) => c.value === settings.mapId) ?? mapRow.choices[0];
+
+  const thumbs = mapRow.choices
+    .map(
+      (choice) => `
+        <button class="stage-thumb ${choice === map ? 'is-selected' : ''}" data-setting="mapId" data-value="${choice.value}"
+          title="${t(choice.textKey)}" aria-label="${t(choice.textKey)}">${previewHtml(choice)}</button>`,
+    )
+    .join('');
+
+  const setupRows = visible.filter((row) => !row.maps);
+  const rows = setupRows
+    .map((row) => {
+      const selected = row.choices.find((c) => c.value === settings[row.key]) ?? row.choices[0];
+      const buttons = row.choices
+        .map(
+          (choice) => `
+            <button class="stage-seg ${choice === selected ? 'is-selected' : ''}" data-setting="${row.key}"
+              data-value="${choice.value}">${t(choice.textKey)}</button>`,
+        )
+        .join('');
+      return `
+        <div class="stage-row">
+          <span class="stage-label">${t(row.labelKey)}</span>
+          <div class="stage-segs">${buttons}</div>
+        </div>`;
+    })
+    .join('');
+  const hintRow = setupRows.find((row) => row.key === this.lastKey) ?? setupRows[0];
+  const hintChoice = hintRow.choices.find((c) => c.value === settings[hintRow.key]) ?? hintRow.choices[0];
+
+  this.root.innerHTML = `
+    <div class="stage">
+      <h1 class="stage-logo">Boom Valley</h1>
+      <div class="stage-grid">
+        <section class="stage-card stage-map">
+          <div class="stage-preview">
+            <button class="stage-arrow" data-map-step="-1" aria-label="${t('menu.prevMap')}">&lsaquo;</button>
+            <div class="stage-picture">${previewHtml(map)}</div>
+            <button class="stage-arrow" data-map-step="1" aria-label="${t('menu.nextMap')}">&rsaquo;</button>
+          </div>
+          <h2 class="stage-map-name">${t(map.textKey)}</h2>
+          <p class="stage-map-desc">${t(map.hintKey)}</p>
+          <div class="stage-thumbs">${thumbs}</div>
+        </section>
+        <section class="stage-card stage-setup">
+          <h2 class="stage-title">${t('menu.setup')}</h2>
+          ${rows}
+          <p class="stage-hint">${t(hintChoice.hintKey)}</p>
+          <button class="stage-play" data-menu="start">${t('menu.play')}</button>
+        </section>
+      </div>
+      <nav class="stage-more">
+        ${this.canContinue() ? `<button class="stage-link" data-menu="continue">${t('menu.continue')}</button>` : ''}
+        <button class="stage-link" data-menu="arcade">${t('menu.arcade')}</button>
+        <button class="stage-link" data-menu="help">${t('menu.help')}</button>
+        <button class="stage-link" data-menu="settings">${t('menu.settings')}</button>
+      </nav>
+    </div>
+  `;
+};
 
 /** Картинка карты; у «Случайной» — знак вопроса. */
 function previewHtml(choice) {
