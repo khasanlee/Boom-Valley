@@ -1,7 +1,7 @@
 // Аркада: партия по уровню из главы (расклад, оружие, соперник, ветер) и её итог — пройден ли, сколько звёзд.
 // Сама игра та же (game/game.js), уровень только подбирает рельеф и расставляет всё перед первым ходом.
 
-import { MOVE, WIND, WORLD } from '../config.js';
+import { MOVE, TANK, WIND, WORLD } from '../config.js';
 import { createRandom } from '../core/random.js';
 import { Bot } from '../game/ai/bot.js';
 import { getBotLevel } from '../game/ai/levels.js';
@@ -10,11 +10,26 @@ import { WEAPON_MODE, WIN_MODE } from '../game/rules.js';
 import { getMap } from '../maps/index.js';
 import { WEAPONS, sortWeapons } from '../weapons/index.js';
 import { pickSpawns } from '../world/spawn.js';
+import { Crates } from '../world/crates.js';
 import { generateHeights } from '../world/terrainGenerator.js';
+import { CHAPTER_CANYON } from './chapterCanyon.js';
 import { CHAPTER_HILLS } from './chapterHills.js';
-import { recordStars } from './progress.js';
+import { isUnlocked, recordStars } from './progress.js';
 
-export const CHAPTERS = [CHAPTER_HILLS];
+export const CHAPTERS = [CHAPTER_HILLS, CHAPTER_CANYON];
+
+/** Все уровни подряд: глава открывается, когда пройден последний уровень предыдущей. */
+const ALL_LEVELS = CHAPTERS.flatMap((chapter) => chapter.levels);
+
+/** Уровень открыт: первый — всегда, остальные — когда пройден предыдущий (и через границу главы). */
+export function isLevelOpen(level) {
+  return isUnlocked(ALL_LEVELS, ALL_LEVELS.indexOf(level));
+}
+
+/** Глава открыта, когда открыт её первый уровень. */
+export function isChapterOpen(chapter) {
+  return isLevelOpen(chapter.levels[0]);
+}
 
 const DUMMY_COLORS = { color: '#c9b48a', dark: '#9c8660', light: '#e6d6b0' }; // учебная мишень — «деревянная»
 
@@ -27,10 +42,9 @@ export function findLevel(levelId) {
   return null;
 }
 
-/** Следующий уровень главы или null. */
+/** Следующий уровень (после последнего в главе — первый уровень следующей главы) или null. */
 export function nextLevel(level) {
-  const { chapter, index } = findLevel(level.id);
-  return chapter.levels[index + 1] ?? null;
+  return ALL_LEVELS[ALL_LEVELS.indexOf(level) + 1] ?? null;
 }
 
 const LAYOUT_TRIES = 80; // сколько случайных раскладов перебрать в поисках подходящего уровню
@@ -46,7 +60,8 @@ export function createArcadeGame(level, { input, pointer, rng = createRandom() }
   // Сначала грубо — по одной линии рельефа (быстро), полную партию строим только для подходящих.
   let best = null;
   for (let i = 0; i < LAYOUT_TRIES; i++) {
-    const plan = { seed: rng.int(1, 2 ** 30), flip: rng.next() < 0.5, jitter: level.spawn.map(() => rng.range(-SPAWN_JITTER, SPAWN_JITTER)) };
+    const spread = level.jitter ?? SPAWN_JITTER;
+    const plan = { seed: rng.int(1, 2 ** 30), flip: rng.next() < 0.5, jitter: level.spawn.map(() => rng.range(-spread, spread)) };
     const map = levelMap(level, plan);
     const heights = previewHeights(map, plan.seed);
     const [youX, enemyX] = map.spawnRanges.map(([share]) => Math.round(share * WORLD.width));
@@ -66,7 +81,8 @@ function levelMap(level, { flip, jitter }) {
     const shifted = Math.min(0.95, Math.max(0.05, share + jitter[i]));
     return flip ? 1 - shifted : shifted;
   });
-  return { ...getMap(chapter.map), spawnRanges: spawn.map((share) => [share, share]) };
+  const map = getMap(chapter.map);
+  return { ...map, terrain: { ...map.terrain, ...level.terrain }, spawnRanges: spawn.map((share) => [share, share]) };
 }
 
 /** Та же линия рельефа, что получит партия с этим зерном (тот же порядок случайных чисел, что в Game). */
@@ -129,11 +145,29 @@ function setupLevel(game, level) {
 
   game.windRule = windRule(level.wind, toEnemy);
   game.rollWind();
+  setupSand(game, level);
+  if (level.crates) {
+    const crates = new Crates(game, game.rng, level.crates);
+    game.hazards.push(crates);
+    game.obstacles = game.hazards.filter((hazard) => hazard.hitTest);
+    if (level.crates.atStart) crates.onTurnStart(game); // первый ящик — сразу, ещё до первого выстрела
+  }
   for (const dx of level.mines ?? []) {
     const x = enemy.x + dx;
     game.placeMine(x, game.terrain.surfaceY(x), you);
   }
   return { game, bot };
+}
+
+/**
+ * Зыбучий песок (Пустынный каньон): под танками в начале его не бывает — уровень не должен
+ * отнимать здоровье до первого выстрела. sand: false — песка нет совсем.
+ */
+function setupSand(game, level) {
+  const sand = game.hazards.find((hazard) => hazard.type === 'quicksand');
+  if (!sand) return;
+  if (level.sand === false) sand.patches = [];
+  sand.patches = sand.patches.filter((patch) => game.tanks.every((t) => Math.abs(patch.x - t.x) > patch.half + TANK.width));
 }
 
 function setupTank(tank, { arsenal, hp, fuel, nameKey, colors }) {

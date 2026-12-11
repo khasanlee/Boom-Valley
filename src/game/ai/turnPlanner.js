@@ -5,7 +5,7 @@
 // отдаёт управление (yield), и бот досчитывает план за несколько кадров, пока «думает».
 // План — то, что генератор возвращает в конце (return).
 
-import { MOVE, TANK, WATER_TOP } from '../../config.js';
+import { JUMP, MOVE, PHYSICS, TANK, WATER_TOP } from '../../config.js';
 import { CATEGORY } from '../../weapons/defineWeapon.js';
 import { CRATE } from '../../world/crates.js';
 import { WIN_MODE } from '../rules.js';
@@ -22,6 +22,7 @@ const BLIND_CHANCE = 0.35; // как часто пускать дым в отк�
 const CRATE_REACH = 130; // к ящику подъезжает, если до него не дальше, px
 const CRATE_STOP = 6; // доезжает до ящика почти вплотную, px
 const CRATE_MISS = 10; // выстрел по ящику годится, если ложится ближе, px
+const JUMP_POWER = 42; // сила прыжка бота
 
 /**
  * @returns {{weapon:object, angle?:number, power?:number, targetX?:number, drive?:number, distance?:number}}
@@ -140,7 +141,27 @@ function* planVentShot(game, tank, attacks, level) {
 /** Прыжок: невысоко, в сторону середины карты. */
 function planJump(game, tank) {
   const toCenter = Math.sign(game.terrain.width / 2 - tank.x) || 1;
-  return { angle: toCenter > 0 ? 70 : 110, power: 42 };
+  // К середине, а если там пропасть до самой воды — в другую сторону или на месте.
+  for (const angle of toCenter > 0 ? [70, 110, 90] : [110, 70, 90]) {
+    if (jumpLandingY(game, tank, angle, JUMP_POWER) < WATER_TOP - 2) return { angle, power: JUMP_POWER };
+  }
+  return { angle: 90, power: JUMP_POWER };
+}
+
+/** Где примерно приземлится прыжок (как entities/tankMotion.js TankJump, без стен). */
+function jumpLandingY(game, tank, angle, power) {
+  const speed = (power / TANK.maxPower) * JUMP.maxSpeed;
+  const a = (angle * Math.PI) / 180;
+  let [x, y, vy] = [tank.x, tank.y, -Math.sin(a) * speed];
+  const vx = Math.cos(a) * speed;
+  const dt = 1 / 60;
+  for (let t = 0; t < 6; t += dt) {
+    vy += PHYSICS.gravity * dt;
+    x = Math.max(TANK.width / 2, Math.min(game.terrain.width - TANK.width / 2, x + vx * dt));
+    y += vy * dt;
+    if (vy > 0 && y >= game.terrain.surfaceY(x)) return game.terrain.surfaceY(x);
+  }
+  return game.terrain.height;
 }
 
 /** Куда отъехать: туда, где земля выше (оттуда лучше видно), не в зыбучий песок и не через мины. */

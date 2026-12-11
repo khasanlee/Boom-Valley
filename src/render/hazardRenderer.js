@@ -24,8 +24,9 @@ function drawCrates(ctx, hazard, game, time) {
   for (const crate of hazard.list) {
     const x = toPx(crate.x) - size / 2;
     const y = toPx(crate.y) - size;
-    // Последний ход перед тем, как исчезнуть, — мигает.
-    if (crate.turnsLeft <= 1 && Math.floor(time * 4) % 2 === 0) continue;
+    // Последний ход перед тем, как исчезнуть, — мигает (если ящик вообще живёт дольше одного хода).
+    const lastTurn = crate.turnsLeft <= 1 && hazard.rules.lifeTurns > 1;
+    if (lastTurn && Math.floor(time * 4) % 2 === 0) continue;
     if (crate.chute) drawChute(ctx, x + size / 2, y, time + crate.x);
     pixelRect(ctx, x - 1, y - 1, size + 2, size + 2, OUTLINE_COLOR);
     pixelRect(ctx, x, y, size, size, CRATE_WOOD);

@@ -6,7 +6,7 @@
 import { MOVE, TANK, WORLD } from '../config.js';
 import { WIN_MODE } from '../game/rules.js';
 import { CATEGORY } from '../weapons/defineWeapon.js';
-import { WEAPON_LIST, sortWeapons } from '../weapons/index.js';
+import { WEAPONS, WEAPON_LIST, sortWeapons } from '../weapons/index.js';
 
 export const CRATE = {
   firstTurn: 3, // ящики появляются начиная с этого хода
@@ -34,14 +34,22 @@ const WATER_LINE = WORLD.height - 20; // ниже — утонул
 const AWAY_FROM_TANKS = 140; // ящик падает не ближе этого к танкам, px
 
 export class Crates {
-  constructor(game, rng) {
+  /**
+   * @param {object} [rules] поправки к CRATE для этой партии (уровни аркады: firstTurn, chance, pause, lifeTurns), а ещё:
+   *   contents — только эти виды припасов, например ['weapon', 'fuel'];
+   *   weapons — оружие только из этого списка (id);
+   *   dropNear — [мин, макс]: ящик падает на таком расстоянии от того, чей ход, px (а не вдали от танков);
+   *   atStart — первый ящик сразу в начале партии (это делает arcade/arcade.js)
+   */
+  constructor(game, rng, rules = {}) {
+    this.rules = { ...CRATE, ...rules };
     this.type = 'crates';
     this.layer = 'ground';
     this.moving = true; // бот не считает ящик препятствием
     this.game = game;
     this.rng = rng;
     this.list = []; // { x, y, vy, chute, turnsLeft }
-    this.sinceLast = CRATE.pause; // ходов с прошлого ящика
+    this.sinceLast = this.rules.pause; // ходов с прошлого ящика
   }
 
   /** Начало хода: может спуститься новый ящик; старый, который никто не взял, исчезает. */
@@ -50,20 +58,35 @@ export class Crates {
     for (const crate of this.list.filter((c) => c.turnsLeft <= 0)) this.remove(crate, 'dust');
     if (this.list.length > 0) return;
     this.sinceLast += 1;
-    if (game.turn < CRATE.firstTurn || this.sinceLast <= CRATE.pause || this.rng.next() >= CRATE.chance) return;
+    const { firstTurn, pause, chance } = this.rules;
+    if (game.turn < firstTurn || this.sinceLast <= pause || this.rng.next() >= chance) return;
     const x = this.pickDropX(game);
     if (x === null) return;
-    this.list.push({ x, y: -CRATE.half * 2, vy: CHUTE_SPEED, chute: true, turnsLeft: CRATE.lifeTurns });
+    this.list.push({ x, y: -CRATE.half * 2, vy: CHUTE_SPEED, chute: true, turnsLeft: this.rules.lifeTurns });
     this.sinceLast = 0;
   }
 
   /** Куда сбросить: не рядом с танками и не туда, где под ящиком сразу вода или лава. */
   pickDropX(game) {
     const { terrain, tanks } = game;
+    if (this.rules.dropNear) return this.pickNearX(game);
     for (let i = 0; i < 30; i++) {
       const x = this.rng.range(80, terrain.width - 80);
       if (tanks.some((t) => Math.abs(t.x - x) < AWAY_FROM_TANKS)) continue;
       if (terrain.surfaceY(x) > WATER_LINE - 20) continue;
+      return x;
+    }
+    return null;
+  }
+
+  /** Рядом с тем, чей ход: подъехать и забрать (уровни аркады). */
+  pickNearX(game) {
+    const { terrain, currentTank: tank } = game;
+    const [min, max] = this.rules.dropNear;
+    for (let i = 0; i < 30; i++) {
+      const x = tank.x + (this.rng.next() < 0.5 ? -1 : 1) * this.rng.range(min, max);
+      if (x < 40 || x > terrain.width - 40) continue;
+      if (terrain.surfaceY(x) > WATER_LINE - 20 || Math.abs(terrain.surfaceY(x) - tank.y) > 60) continue;
       return x;
     }
     return null;
@@ -135,13 +158,14 @@ export class Crates {
     this.remove(crate, 'teleport'); // вспышка на месте открытого ящика
     if (tank.destroyed) return;
     const { game } = this;
-    const useful = CONTENTS.filter(({ kind }) => {
+    const allowed = CONTENTS.filter(({ kind }) => !this.rules.contents || this.rules.contents.includes(kind));
+    const useful = allowed.filter(({ kind }) => {
       if (kind === 'fuel') return tank.fuel < MOVE.fuel;
       if (kind === 'shield') return !tank.shield;
       if (kind === 'repair') return game.mode === WIN_MODE.HP && tank.hp < tank.maxHp;
       return true;
     });
-    const { kind } = weightedPick(useful, this.rng);
+    const { kind } = weightedPick(useful.length ? useful : allowed, this.rng);
     let weapon = null;
     if (kind === 'weapon') {
       weapon = this.pickWeapon(game);
@@ -164,6 +188,8 @@ export class Crates {
 
   /** Оружие из ящика: обычное, изредка мощное; умений (щит, телепорт…) не бывает. */
   pickWeapon(game) {
+    const { weapons } = this.rules;
+    if (weapons) return WEAPONS[this.rng.pick(weapons)];
     const available = WEAPON_LIST.filter(
       (w) => w.category !== CATEGORY.SKILL && (!w.modes || w.modes.includes(game.mode)),
     );

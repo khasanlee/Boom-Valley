@@ -1,8 +1,9 @@
 // «Аркада»: уровни главы табличками по порядку, у каждого — звёзды. Закрытые уровни затемнены.
+// Стрелки у названия листают главы; следующая глава открывается, когда пройден последний уровень предыдущей.
 // Под табличками — выбранный уровень: задача, соперник, твоё оружие и за что дают звёзды.
 
-import { CHAPTERS } from '../arcade/arcade.js';
-import { isUnlocked, starsOf } from '../arcade/progress.js';
+import { CHAPTERS, findLevel, isChapterOpen, isLevelOpen } from '../arcade/arcade.js';
+import { starsOf } from '../arcade/progress.js';
 import { groupWeapons } from '../game/arsenal.js';
 import { onLanguageChange, t } from '../i18n/i18n.js';
 import { WEAPONS, sortWeapons } from '../weapons/index.js';
@@ -27,6 +28,9 @@ export class ArcadeScreen {
       if (button.dataset.level) {
         this.selected = this.chapter.levels.find((level) => level.id === button.dataset.level);
         this.render();
+      } else if (button.dataset.chapterStep) {
+        this.openChapter(CHAPTERS[CHAPTERS.indexOf(this.chapter) + Number(button.dataset.chapterStep)]);
+        this.render();
       } else if (button.dataset.arcade === 'play') {
         onPlay(this.selected);
       } else if (button.dataset.arcade === 'back') {
@@ -45,9 +49,22 @@ export class ArcadeScreen {
   show(focus) {
     this.visible = true;
     this.root.hidden = false;
-    if (focus && this.chapter.levels.includes(focus)) this.selected = focus;
+    if (focus && findLevel(focus.id)) {
+      this.chapter = findLevel(focus.id).chapter;
+      this.selected = focus;
+    } else if (!this.selected) {
+      // Первый раз — глава, где есть что проходить.
+      this.openChapter([...CHAPTERS].reverse().find((chapter) => isChapterOpen(chapter)) ?? CHAPTERS[0]);
+    }
     if (!this.selected || !this.isOpen(this.selected)) this.selected = this.firstToPlay();
     this.render();
+  }
+
+  /** Перейти к главе: выбран первый непройденный уровень (у закрытой главы — первый). */
+  openChapter(chapter) {
+    if (!chapter) return;
+    this.chapter = chapter;
+    this.selected = this.firstToPlay();
   }
 
   hide() {
@@ -56,19 +73,26 @@ export class ArcadeScreen {
   }
 
   isOpen(level) {
-    return isUnlocked(this.chapter.levels, this.chapter.levels.indexOf(level));
+    return isLevelOpen(level);
   }
 
-  /** Первый непройденный открытый уровень (или последний открытый). */
+  /** Первый непройденный открытый уровень главы (или последний открытый; у закрытой главы — первый). */
   firstToPlay() {
     const open = this.chapter.levels.filter((level) => this.isOpen(level));
-    return open.find((level) => starsOf(level.id) === 0) ?? open[open.length - 1];
+    return open.find((level) => starsOf(level.id) === 0) ?? open[open.length - 1] ?? this.chapter.levels[0];
   }
 
   render() {
     if (!this.visible) return;
     const { chapter } = this;
     const total = chapter.levels.reduce((sum, level) => sum + starsOf(level.id), 0);
+    const index = CHAPTERS.indexOf(chapter);
+    const chapterOpen = isChapterOpen(chapter);
+    const arrow = (step, key) => {
+      const target = CHAPTERS[index + step];
+      return `<button class="arcade-chapter-step" data-chapter-step="${step}" ${target ? '' : 'disabled'}
+        title="${t(key)}" aria-label="${t(key)}">${step < 0 ? '‹' : '›'}</button>`;
+    };
 
     const plaques = chapter.levels
       .map((level, i) => {
@@ -89,15 +113,19 @@ export class ArcadeScreen {
         <h1 class="menu-logo screen-title">${t('arcade.title')}</h1>
         <div class="wood menu-box arcade-box">
           <div class="arcade-head">
-            <h2>${t(chapter.nameKey)}</h2>
+            <div class="arcade-chapter">
+              ${CHAPTERS.length > 1 ? arrow(-1, 'arcade.prevChapter') : ''}
+              <h2>${t(chapter.nameKey)}</h2>
+              ${CHAPTERS.length > 1 ? arrow(1, 'arcade.nextChapter') : ''}
+            </div>
             <span class="arcade-total">${starsHtml(1, 1)} ${t('arcade.total', { n: total, max: chapter.levels.length * 3 })}</span>
           </div>
           <div class="arcade-levels">${plaques}</div>
-          ${this.infoHtml()}
+          ${chapterOpen ? this.infoHtml() : `<p class="arcade-chapter-locked">${t('arcade.chapterLocked')}</p>`}
         </div>
         <div class="menu-actions">
           <button class="wood-btn" data-arcade="back">${t('screen.back')}</button>
-          <button class="wood-btn" data-arcade="play">${t('arcade.play')}</button>
+          <button class="wood-btn" data-arcade="play" ${chapterOpen ? '' : 'disabled'}>${t('arcade.play')}</button>
         </div>
       </div>
     `;

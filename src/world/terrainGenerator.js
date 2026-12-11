@@ -4,7 +4,9 @@
 //   layers   — волны-синусоиды: основа холмов;
 //   features — крупные формы: впадина (depth > 0, вниз) или гора (depth < 0, вверх);
 //   steps    — ступени: рельеф разбивается на ровные площадки (руины);
-//   edgeDrop — обрывы по краям: у краёв земли нет совсем (пропасть).
+//   edgeDrop — обрывы по краям: у краёв земли нет совсем (пропасть);
+//   gorge    — ущелье с отвесными стенами до самой воды: { center, width } в долях ширины;
+//   minBottom — земля не ниже стольких px от низа мира (по умолчанию 40; 0 — впадина доходит до воды).
 
 import { clamp, lerp, smoothstep } from '../core/math.js';
 
@@ -48,7 +50,7 @@ export function generateHeights(width, height, terrain, spawn, rng) {
   }
 
   const minY = terrain.minTop * height;
-  const maxY = height - 40;
+  const maxY = height - (terrain.minBottom ?? 40);
   for (let x = 0; x < width; x++) heights[x] = clamp(heights[x], minY, maxY);
 
   // Обрывы по краям: земли нет (высота = низ мира).
@@ -58,6 +60,13 @@ export function generateHeights(width, height, terrain, spawn, rng) {
       heights[x] = height;
       heights[width - 1 - x] = height;
     }
+  }
+
+  // Ущелье: отвесные стены, внизу река. Вырезается последним, чтобы площадки у танков не засыпали его.
+  if (terrain.gorge) {
+    const from = Math.round((terrain.gorge.center - terrain.gorge.width / 2) * width);
+    const to = Math.round((terrain.gorge.center + terrain.gorge.width / 2) * width);
+    for (let x = Math.max(0, from); x < Math.min(width, to); x++) heights[x] = height;
   }
 
   return heights;

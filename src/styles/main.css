@@ -91,6 +91,12 @@ body {
   transform: translateY(2px);
 }
 
+.wood-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  pointer-events: none;
+}
+
 /* ─── Верхняя строка ─── */
 
 .topbar {
@@ -1237,9 +1243,50 @@ body:not(.in-menu) .menu-scene {
 .arcade-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   padding-bottom: 4px;
   border-bottom: 2px dashed #6a4529;
+}
+
+.arcade-chapter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Стрелки «‹ ›» у названия главы. */
+.arcade-chapter-step {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font: inherit;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--wood-text);
+  text-shadow: var(--pixel-outline);
+  background: #5a3a22;
+  border: 2px solid #2e1d10;
+  box-shadow: inset 0 2px 0 #7a5233;
+  cursor: pointer;
+}
+
+.arcade-chapter-step:hover:not(:disabled) {
+  color: #ffe9a8;
+  background: #6c4628;
+}
+
+.arcade-chapter-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.arcade-chapter-locked {
+  margin: 0;
+  padding: 18px 0 10px;
+  border-top: 2px dashed #6a4529;
+  text-align: center;
+  font-size: 19px;
+  color: var(--wood-text-dim);
 }
 
 .arcade-head h2 {
