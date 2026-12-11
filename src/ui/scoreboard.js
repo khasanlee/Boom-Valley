@@ -1,4 +1,4 @@
-// Табло поверх поля: карточка каждого игрока в своём углу.
+// Табло поверх поля: карточка каждого игрока в углу на его стороне (стоит слева — табличка слева).
 // Крупное число: очки («На очки») или здоровье («Выживание», ещё и полоска). Плюс сколько выстрелов осталось.
 
 import { onLanguageChange, t } from '../i18n/i18n.js';
@@ -28,7 +28,7 @@ export class Scoreboard {
     this.cache.reset();
     this.cards = game.tanks.map((tank) => {
       const card = document.createElement('div');
-      card.className = `wood wood-sm score-card score-card-${tank.id === 0 ? 'left' : 'right'}`;
+      card.className = 'wood wood-sm score-card';
       card.style.setProperty('--card-color', tank.color);
       card.innerHTML = `
         <div class="score-head">
@@ -64,6 +64,15 @@ export class Scoreboard {
       const { tank } = card;
       const key = (name) => `${tank.id}.${name}`;
       const isTurn = tank === game.currentTank && !game.isGameOver;
+
+      // Сторона — по тому, где танк сейчас (места разыгрываются жребием; телепорт может перенести на другой край).
+      const enemy = game.opponentOf(tank);
+      const side = tank.x < enemy.x || (tank.x === enemy.x && tank.id === 0) ? 'left' : 'right';
+      this.cache.sync(key('side'), side, (shown) => {
+        card.root.classList.toggle('score-card-left', shown === 'left');
+        card.root.classList.toggle('score-card-right', shown === 'right');
+        card.root.style.order = shown === 'left' ? 0 : 1;
+      });
 
       this.cache.sync(key('active'), isTurn, (active) => {
         card.root.classList.toggle('is-active', active);

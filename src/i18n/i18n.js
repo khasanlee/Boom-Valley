@@ -27,6 +27,11 @@ export function t(key, params) {
   return text;
 }
 
+/** Есть ли такой текст (на текущем языке или по-русски). */
+export function hasText(key) {
+  return key in DICTIONARIES[current] || key in DICTIONARIES.ru;
+}
+
 export function getLanguage() {
   return current;
 }

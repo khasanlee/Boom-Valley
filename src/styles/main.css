@@ -637,7 +637,9 @@ body.is-aiming #game-canvas {
 }
 
 .arsenal-desc {
-  min-height: 3.6em;
+  /* Ровно 5 строк, какое бы оружие ни выбрали: рамка не прыгает (длинным описаниям — короткий вариант). */
+  height: 6.25em;
+  overflow: hidden;
   margin: 4px 0 2px;
   padding-top: 6px;
   font-size: 14px;

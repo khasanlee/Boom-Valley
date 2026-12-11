@@ -1,7 +1,7 @@
 // Панель оружия справа: что осталось у игрока (сгруппировано, ×N), какое выбрано и что оно делает.
 // Выбрать оружие можно кликом по строке, клавишами Q / E или колесом мыши над полем.
 
-import { onLanguageChange, t } from '../i18n/i18n.js';
+import { hasText, onLanguageChange, t } from '../i18n/i18n.js';
 import { groupWeapons } from '../game/arsenal.js';
 import { sortWeapons } from '../weapons/index.js';
 import { weaponIconHtml } from './art/weaponIcons.js';
@@ -71,7 +71,7 @@ export class ArsenalPanel {
       for (const button of el.list.querySelectorAll('[data-weapon]')) {
         button.classList.toggle('is-selected', button.dataset.weapon === id);
       }
-      el.desc.textContent = selected ? t(selected.descKey) : '';
+      el.desc.textContent = selected ? shortDesc(selected) : '';
     });
 
     // Пока идёт выстрел, менять оружие нельзя — панель приглушена.
@@ -79,4 +79,13 @@ export class ArsenalPanel {
       el.list.classList.toggle('is-locked', locked);
     });
   }
+}
+
+/**
+ * Описание под списком оружия. Рамка панели — постоянной высоты (5 строк), поэтому для длинных описаний
+ * есть короткий вариант (ключ weapon.*.short); полное — в «Как играть».
+ */
+function shortDesc(weapon) {
+  const shortKey = weapon.descKey.replace(/\.desc$/, '.short');
+  return t(hasText(shortKey) ? shortKey : weapon.descKey);
 }
