@@ -9,7 +9,7 @@
 //   resolving — взрывы отыгрываются, танки падают; затем ход переходит к сопернику;
 //   gameOver  — партия закончена, показываются итоги.
 
-import { CHARGE, EXPLOSION, MOVE, PHYSICS, PLAYERS, RENDER, RULES, TANK, TIMING, WORLD } from '../config.js';
+import { CHARGE, DROWN_DEPTH, EXPLOSION, MOVE, PHYSICS, PLAYERS, RULES, TANK, TIMING, WATER_TOP, WORLD } from '../config.js';
 import { mixHex } from '../core/color.js';
 import { degToRad } from '../core/math.js';
 import { Explosion } from '../entities/explosion.js';
@@ -46,7 +46,6 @@ const DESTROY_EXPLOSION_RADIUS = 46;
 const DAMAGE_COLOR = '#f6d06b';
 const SELF_DAMAGE_COLOR = '#f8f8f1';
 const SHIELD_COLOR = '#7fd3e0';
-const WATER_TOP = WORLD.height - 9 * RENDER.pixelScale; // верх полоски воды (см. render/water.js)
 const DUST_EVERY = 6; // пыль из-под гусениц — раз в столько пикселей пути
 const HIT_FLASH = 0.35; // сколько секунд мигает подбитый танк, сек
 const TRAIL_PATHS = 6; // след прошлого выстрела: сколько снарядов запоминать (у веера и пулемёта их много)
@@ -476,6 +475,7 @@ export class Game {
       // Урон от падения — только если яму вырыл взрыв, а не сам танк съехал с обрыва.
       if (fallHeight > 0 && this.state !== GAME_STATE.MOVING) this.applyFallDamage(tank, fallHeight);
       this.checkLanding(tank, fallHeight);
+      this.checkDrowned(tank);
     }
     this.updateMines(dt);
     for (const hazard of this.hazards) hazard.update?.(dt);
@@ -583,6 +583,22 @@ export class Game {
       this.drive = null;
       this.state = GAME_STATE.AIMING;
     }
+  }
+
+  /**
+   * Танк упал на самое дно — в воду или лаву. В «Выживании» это гибель (щит не спасает),
+   * «На очки» — только брызги, а урон уже посчитан как от обычного падения.
+   */
+  checkDrowned(tank) {
+    if (tank.y < WATER_TOP) tank.drowned = false; // выбрался (телепорт) — снова может утонуть
+    if (tank.drowned || tank.destroyed || tank.falling || tank.jumping) return;
+    if (tank.y < WATER_TOP + DROWN_DEPTH) return;
+    tank.drowned = true;
+    const { water, waterLight } = this.map.palette;
+    this.particles.splash(tank.x, WATER_TOP, [waterLight, water, '#f8f8f1']);
+    if (this.mode !== WIN_MODE.HP) return;
+    // Виноват тот, чей сейчас ход: его взрыв вырыл яму (или он сам съехал в пропасть).
+    this.applyDamage(tank, tank.hp, this.shot?.shooter ?? this.currentTank, { fall: true });
   }
 
   /** Танк приземлился после падения или прыжка — облачко пыли. */

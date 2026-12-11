@@ -5,7 +5,7 @@
 // отдаёт управление (yield), и бот досчитывает план за несколько кадров, пока «думает».
 // План — то, что генератор возвращает в конце (return).
 
-import { MOVE, TANK } from '../../config.js';
+import { MOVE, TANK, WATER_TOP } from '../../config.js';
 import { CATEGORY } from '../../weapons/defineWeapon.js';
 import { CRATE } from '../../world/crates.js';
 import { WIN_MODE } from '../rules.js';
@@ -155,8 +155,12 @@ function pickDriveDirection(game, tank) {
   return options[0].dir;
 }
 
-/** Можно ли доехать до x: в конце пути нет зыбучего песка, по дороге — мин. */
+/** Можно ли доехать до x: в конце пути нет зыбучего песка, по дороге — мин и пропасти до самой воды. */
 function isSafeDrive(game, tank, x) {
+  const step = Math.sign(x - tank.x);
+  for (let px = Math.round(tank.x); step && px !== Math.round(x) + step; px += step) {
+    if (game.terrain.surfaceY(px) >= WATER_TOP - 2) return false;
+  }
   const sand = game.hazards.find((h) => h.type === 'quicksand');
   if (sand?.patches.some((p) => p.active && Math.abs(p.x - x) < p.half + TANK.width / 2)) return false;
   const reach = TANK.width / 2 + 4;

@@ -141,7 +141,7 @@
   "help.turn.3": "Watch the wind (top right): it pushes shells, most of all slow and high ones.",
   "help.turn.4": "Hold A / D to drive. Fuel is shared across the whole match and never refills — see the bar on the right.",
   "help.world": "Ground and maps",
-  "help.world.text": "Explosions eat the ground. If the ground under a tank is blown away, it falls and takes damage from the height. Every map has its own hazard — see the Maps tab. From turn 3, supply crates sometimes float down — hit one or drive up to it.",
+  "help.world.text": "Explosions eat the ground. If the ground under a tank is blown away, it falls and takes damage from the height. Fall all the way into the water or lava at the bottom and the tank is lost in Survival; in Score mode it is just fall damage. Every map has its own hazard — see the Maps tab. From turn 3, supply crates sometimes float down — hit one or drive up to it.",
   "help.arsenal": "Weapons",
   "help.arsenal.text": "Each player has 12 weapons, one shot each. Before the battle they are drafted in turns or split at random. At most two power weapons each.",
   "help.keys": "Controls",
